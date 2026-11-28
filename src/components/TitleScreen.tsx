@@ -8,12 +8,17 @@ import {
   type PlayerViewDir,
 } from '../game/playerSprite';
 import type { SpriteAtlas } from '../game/spriteSheet';
-import type { CharacterClassId, SpriteAnimName } from '../game/types';
+import type { CharacterClassId, PlayerAppearance, SpriteAnimName } from '../game/types';
 import { SpritePreview } from './SpritePreview';
+import { FacePortrait } from './FacePortrait';
 
-interface TitleScreenProps {
+  interface TitleScreenProps {
   atlas: SpriteAtlas | null;
-  onStart: (playerName: string, classId: CharacterClassId) => void;
+  onStart: (
+    playerName: string,
+    classId: CharacterClassId,
+    appearance: PlayerAppearance
+  ) => void;
 }
 
 const PREVIEW_ANIMS: { anim: SpriteAnimName; label: string }[] = [
@@ -37,6 +42,11 @@ export function TitleScreen({ atlas, onStart }: TitleScreenProps) {
   const [showHelmet, setShowHelmet] = useState(true);
   const [weaponDrawn, setWeaponDrawn] = useState(true);
 
+  // Character Appearance Customization
+  const [hairStyle, setHairStyle] = useState<PlayerAppearance['hairStyle']>('curto');
+  const [hairColor, setHairColor] = useState<PlayerAppearance['hairColor']>('castanho');
+  const [skinTone, setSkinTone] = useState<PlayerAppearance['skinTone']>('claro');
+
   const preset =
     CLASS_PRESETS.find((c) => c.id === selectedClass) || CLASS_PRESETS[0];
 
@@ -48,6 +58,12 @@ export function TitleScreen({ atlas, onStart }: TitleScreenProps) {
     armorStyle: inferArmorStyle(preset.startingArmor, selectedClass),
     blocking: previewAnim === 'DEFEND',
     sneaking: previewAnim === 'SNEAK',
+  };
+
+  const currentAppearance: PlayerAppearance = {
+    hairStyle,
+    hairColor,
+    skinTone,
   };
 
   return (
@@ -143,6 +159,83 @@ export function TitleScreen({ atlas, onStart }: TitleScreenProps) {
                   </button>
                 ))}
               </div>
+              {/* Appearance Customization (Cabelo, Cor e Tom de Pele) */}
+              <div className="w-full rpg-subpanel rounded-md p-2 flex flex-col gap-2 border border-[#34291f]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold tracking-wider text-[#d4a359]">
+                    Personalização do Personagem
+                  </span>
+                  <FacePortrait
+                    classId={selectedClass}
+                    appearance={currentAppearance}
+                    helmetStyle={showHelmet ? inferHelmetStyle(preset.startingHelmet) : null}
+                    size={36}
+                  />
+                </div>
+
+                {/* Hair Style */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] text-[#a89a84]">Estilo do Cabelo:</span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['curto', 'longo', 'tranca', 'rapado'] as PlayerAppearance['hairStyle'][]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setHairStyle(st)}
+                        className={`py-0.5 text-[10px] rounded-xs border cursor-pointer ${
+                          hairStyle === st
+                            ? 'bg-[#8c6228] text-[#fbf5ea] border-[#c5954b]'
+                            : 'bg-[#14100c] text-[#8e806b] border-[#2b2219]'
+                        }`}
+                      >
+                        {st === 'curto' ? 'Curto' : st === 'longo' ? 'Longo' : st === 'tranca' ? 'Trança' : 'Rapado'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Hair Color */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] text-[#a89a84]">Cor do Cabelo:</span>
+                  <div className="grid grid-cols-5 gap-1">
+                    {(['castanho', 'preto', 'loiro', 'ruivo', 'grisalho'] as PlayerAppearance['hairColor'][]).map((hc) => (
+                      <button
+                        key={hc}
+                        type="button"
+                        onClick={() => setHairColor(hc)}
+                        className={`py-0.5 text-[9px] rounded-xs border cursor-pointer truncate ${
+                          hairColor === hc
+                            ? 'bg-[#8c6228] text-[#fbf5ea] border-[#c5954b]'
+                            : 'bg-[#14100c] text-[#8e806b] border-[#2b2219]'
+                        }`}
+                      >
+                        {hc === 'castanho' ? 'Castanho' : hc === 'preto' ? 'Preto' : hc === 'loiro' ? 'Loiro' : hc === 'ruivo' ? 'Ruivo' : 'Grisalho'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Skin Tone */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] text-[#a89a84]">Tom de Pele:</span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['claro', 'bronzeado', 'palido', 'escuro'] as PlayerAppearance['skinTone'][]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setSkinTone(st)}
+                        className={`py-0.5 text-[10px] rounded-xs border cursor-pointer ${
+                          skinTone === st
+                            ? 'bg-[#8c6228] text-[#fbf5ea] border-[#c5954b]'
+                            : 'bg-[#14100c] text-[#8e806b] border-[#2b2219]'
+                        }`}
+                      >
+                        {st === 'claro' ? 'Claro' : st === 'bronzeado' ? 'Bronzeado' : st === 'palido' ? 'Pálido' : 'Escuro'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2.5 pt-2 border-t border-[#2b2219]">
@@ -159,7 +252,7 @@ export function TitleScreen({ atlas, onStart }: TitleScreenProps) {
 
               <button
                 type="button"
-                onClick={() => onStart(playerName, selectedClass)}
+                onClick={() => onStart(playerName, selectedClass, currentAppearance)}
                 className="rpg-btn-primary w-full py-2.5 px-4 rounded-sm font-display text-sm font-semibold tracking-wider cursor-pointer"
               >
                 Iniciar Expedição

@@ -142,6 +142,23 @@ export interface GameItem {
   weaponKind?: WeaponKind;
   helmetStyle?: HelmetStyle;
   armorStyle?: ArmorStyle;
+  durability?: number; // 0..100
+  maxDurability?: number;
+  enchantments?: ItemEnchantment[];
+}
+
+export interface ItemEnchantment {
+  id: string;
+  name: string;
+  bonusDesc: string;
+  stat: 'damage' | 'armor' | 'regenHp' | 'regenMp' | 'maxHp' | 'maxMp';
+  bonus: number;
+}
+
+export interface PlayerAppearance {
+  hairStyle: 'curto' | 'longo' | 'tranca' | 'rapado';
+  hairColor: 'castanho' | 'preto' | 'loiro' | 'ruivo' | 'grisalho';
+  skinTone: 'claro' | 'bronzeado' | 'palido' | 'escuro';
 }
 
 export type FactionId =
@@ -227,6 +244,14 @@ export interface ComplexNpc {
   shopItems: GameItem[];
   questId?: string;
   isPriest?: boolean;
+  isBlacksmith?: boolean;
+  isEnchanter?: boolean;
+  appearance?: {
+    hairColor: string;
+    skinTone: string;
+    scale: number;
+    role?: string;
+  };
   memory: NpcMemory;
   dialogueAnimOverride?: { anim: SpriteAnimName; until: number };
 }
@@ -513,6 +538,11 @@ export interface PlayerState {
   kingdomId?: KingdomId;
   moveStrafe?: number;
   weaponDrawn: boolean;
+  lastFacingView?: 'front' | 'back' | 'side';
+  lastFlipX?: boolean;
+  attackSide?: 'left' | 'right';
+  defeatedEnemies?: Record<string, number>;
+  appearance?: PlayerAppearance;
   anim: SpriteAnimName;
   animTimer: number;
   actionLock: number;

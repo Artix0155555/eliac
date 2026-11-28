@@ -18,6 +18,7 @@ import {
   type SpriteAtlas,
 } from './spriteSheet';
 import { getVfxDrawSource } from './vfxSprites';
+import { getDarkFantasyAtlas, getDarkFantasyTextureUint32 } from './darkFantasyAtlas';
 import type {
   AnimalKind,
   BiomeKind,
@@ -694,14 +695,21 @@ function getTextures(): TextureSet {
     12: buildRampartTex(),
   };
 
+  const darkCobble = getDarkFantasyTextureUint32('cobblestone');
+  const darkGrass = getDarkFantasyTextureUint32('wildflowerGrass');
+  const darkTrail = getDarkFantasyTextureUint32('dirtTrail');
+  const darkForest = getDarkFantasyTextureUint32('denseForestGrass');
+  const darkStone = getDarkFantasyTextureUint32('mossyStone');
+  const darkRock = getDarkFantasyTextureUint32('rockyDirt');
+
   cachedTextures = {
     walls,
     floor: buildStoneBrickTex(50, 45, 39, 12, false, false, false),
     ceiling: buildStoneBrickTex(32, 29, 26, 19, false, false, false),
-    cityCobble: buildDetailedTerrainTex('cobble'),
-    plainsGrass: buildDetailedTerrainTex('plains'),
-    forestFloor: buildDetailedTerrainTex('forest'),
-    hillRock: buildDetailedTerrainTex('hills'),
+    cityCobble: darkCobble || buildDetailedTerrainTex('cobble'),
+    plainsGrass: darkGrass || buildDetailedTerrainTex('plains'),
+    forestFloor: darkForest || buildDetailedTerrainTex('forest'),
+    hillRock: darkRock || buildDetailedTerrainTex('hills'),
     mountainGranite: buildDetailedTerrainTex('mountain'),
     snowPeak: buildDetailedTerrainTex('snow'),
     sandShore: buildDetailedTerrainTex('sand'),
@@ -709,9 +717,9 @@ function getTextures(): TextureSet {
     desertSand: buildDetailedTerrainTex('desert'),
     swampMoss: buildDetailedTerrainTex('swamp'),
     volcanicBasalt: buildDetailedTerrainTex('volcanic'),
-    ruinsStone: buildDetailedTerrainTex('ruins'),
+    ruinsStone: darkStone || buildDetailedTerrainTex('ruins'),
     templeMarble: buildDetailedTerrainTex('temple'),
-    dirtTrail: buildDirtTrailTex(),
+    dirtTrail: darkTrail || buildDirtTrailTex(),
     woodFloor: buildWoodFloorTex(),
     roofTile: buildRoofTex(false),
     snowRoof: buildRoofTex(true),
@@ -1812,11 +1820,21 @@ export class RaycastRenderer {
     castGlow: number,
     isBlockedCol: (sx: number, checkY: number) => boolean
   ) {
-    let view: PlayerViewDir = 'back';
-    let flipX = false;
+    let view: PlayerViewDir = player.lastFacingView || 'front';
+    let flipX = player.lastFlipX || false;
+
+    const isAttack =
+      player.anim === 'ATTACK_SWORD' ||
+      player.anim === 'ATTACK_OVERHEAD' ||
+      player.anim === 'ATTACK_BOW' ||
+      player.anim === 'CAST';
 
     if (player.anim === 'WALK_BACK') {
       view = 'front';
+      flipX = false;
+    } else if (player.anim === 'WALK_FORWARD') {
+      view = 'back';
+      flipX = false;
     } else if (player.anim === 'WALK') {
       view = 'side';
       flipX = (player.moveStrafe ?? 0) < 0;
@@ -1826,8 +1844,14 @@ export class RaycastRenderer {
     } else if (player.anim === 'TURN_RIGHT') {
       view = 'side';
       flipX = false;
+    } else if (isAttack) {
+      // Attacks face the current heading and alternate combos between left and right!
+      view = player.lastFacingView || 'front';
+      flipX = player.attackSide === 'left';
     } else {
-      view = 'back';
+      // Retain last movement facing direction when idle so player does not snap backwards
+      view = player.lastFacingView || 'front';
+      flipX = player.lastFlipX || false;
     }
 
     const cfg = buildPlayerSpriteConfig(player);
@@ -1892,6 +1916,21 @@ export class RaycastRenderer {
       this.offCtx.drawImage(sheet, srcX, frame.y, 1, frame.h, sx, drawTop, 1, drawH);
     }
     this.offCtx.restore();
+
+    // Visual scabbard / sheathed weapon on back or hip when holstered
+    if (!player.weaponDrawn) {
+      this.offCtx.save();
+      const scabbardX = drawLeft + Math.floor(drawW * (view === 'front' ? 0.38 : 0.62));
+      const scabbardTop = drawTop + Math.floor(drawH * 0.22);
+      const scabbardH = Math.floor(drawH * 0.44);
+      this.offCtx.fillStyle = '#2b1c11';
+      this.offCtx.fillRect(scabbardX, scabbardTop, Math.max(2, Math.floor(drawW * 0.08)), scabbardH);
+      this.offCtx.fillStyle = '#d4a359';
+      this.offCtx.fillRect(scabbardX - 1, scabbardTop, Math.max(4, Math.floor(drawW * 0.14)), 2);
+      this.offCtx.fillStyle = '#7a8594';
+      this.offCtx.fillRect(scabbardX, scabbardTop - 4, Math.max(2, Math.floor(drawW * 0.1)), 4);
+      this.offCtx.restore();
+    }
   }
 
   private drawBillboardProjectile(
@@ -2987,22 +3026,23 @@ export class RaycastRenderer {
         }
       } else if (item.kind === 'tree') {
         const tree = item.data as TreeProp;
+        const darkAtlas = getDarkFantasyAtlas();
         const img =
           tree.kind === 'pine'
             ? props.pine
             : tree.kind === 'tall_pine'
-              ? props.tallPine
+              ? (darkAtlas?.ready ? darkAtlas.props.slenderTree : props.tallPine)
               : tree.kind === 'snow_pine'
                 ? props.snowPine
                 : tree.kind === 'cypress'
-                  ? props.cypress
+                  ? (darkAtlas?.ready ? darkAtlas.props.slenderTree : props.cypress)
                   : tree.kind === 'autumn_oak'
-                    ? props.autumnOak
+                    ? (darkAtlas?.ready ? darkAtlas.props.oakTree : props.autumnOak)
                     : tree.kind === 'gnarled'
-                      ? props.gnarledTree
+                      ? (darkAtlas?.ready ? darkAtlas.props.deadTree : props.gnarledTree)
                       : tree.kind === 'palm'
                         ? props.palm
-                        : props.oak;
+                        : (darkAtlas?.ready ? darkAtlas.props.oakTree : props.oak);
         const drawH = Math.max(8, spriteH);
         const drawW = Math.max(6, Math.floor((img.width / img.height) * drawH));
         const drawLeft = Math.floor(screenX - drawW / 2);
@@ -3026,17 +3066,31 @@ export class RaycastRenderer {
         this.offCtx.restore();
       } else if (item.kind === 'worldProp') {
         const wp = item.data as WorldProp;
+        const darkAtlas = getDarkFantasyAtlas();
         let img = props.bush;
-        if (wp.kind === 'tall_grass') img = wp.variant === 0 ? props.tallGrass0 : props.tallGrass1;
-        else if (wp.kind === 'rock') img = wp.variant === 0 ? props.rock0 : props.rock1;
-        else if (wp.kind === 'stump') img = props.stump;
-        else if (wp.kind === 'giant_mushroom') img = props.giantMushroom;
-        else if (wp.kind === 'purple_flowers') img = props.purpleFlowers;
-        else if (wp.kind === 'yellow_flowers') img = props.yellowFlowers;
-        else if (wp.kind === 'fence') img = props.fence;
-        else if (wp.kind === 'lamp_post') img = props.lampPost;
-        else if (wp.kind === 'spire_rock') img = props.spireRock;
-        else if (wp.kind === 'tavern_table') img = props.tavernTable;
+        if (wp.kind === 'tall_grass') {
+          img = darkAtlas?.ready
+            ? (wp.variant === 0 ? darkAtlas.props.tallGrass : darkAtlas.props.fern)
+            : (wp.variant === 0 ? props.tallGrass0 : props.tallGrass1);
+        } else if (wp.kind === 'rock') {
+          img = darkAtlas?.ready ? darkAtlas.props.mossyBoulders : (wp.variant === 0 ? props.rock0 : props.rock1);
+        } else if (wp.kind === 'stump') {
+          img = darkAtlas?.ready ? darkAtlas.props.stump : props.stump;
+        } else if (wp.kind === 'giant_mushroom') {
+          img = darkAtlas?.ready ? darkAtlas.props.purpleMushroom : props.giantMushroom;
+        } else if (wp.kind === 'purple_flowers') {
+          img = darkAtlas?.ready ? darkAtlas.props.purpleFlowerBush : props.purpleFlowers;
+        } else if (wp.kind === 'yellow_flowers') {
+          img = darkAtlas?.ready ? darkAtlas.props.bush : props.yellowFlowers;
+        } else if (wp.kind === 'fence') {
+          img = darkAtlas?.ready ? darkAtlas.props.fence : props.fence;
+        } else if (wp.kind === 'lamp_post') {
+          img = darkAtlas?.ready ? darkAtlas.props.lanternPost : props.lampPost;
+        } else if (wp.kind === 'spire_rock') {
+          img = darkAtlas?.ready ? darkAtlas.props.ruinPillar : props.spireRock;
+        } else if (wp.kind === 'tavern_table') {
+          img = darkAtlas?.ready ? darkAtlas.props.crate : props.tavernTable;
+        }
 
         const drawH = Math.max(4, spriteH);
         const drawW = Math.max(4, Math.floor((img.width / img.height) * drawH));
@@ -3172,8 +3226,9 @@ export class RaycastRenderer {
         }
       } else if (item.kind === 'chest') {
         const chest = item.data as { opened: boolean; locked: boolean };
-        const w = Math.max(6, Math.floor(spriteH * 1.15));
-        const h = Math.max(5, spriteH);
+        const darkAtlas = getDarkFantasyAtlas();
+        const w = Math.max(8, Math.floor(spriteH * 1.05));
+        const h = Math.max(8, spriteH);
         const left = Math.floor(screenX - w / 2);
         const top = floorLine - h;
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(top + h * 0.5)));
@@ -3182,25 +3237,22 @@ export class RaycastRenderer {
           screenX < RENDER_W &&
           transformY < pDepth[checkY * RENDER_W + screenX]
         ) {
-          this.offCtx.fillStyle = chest.opened ? '#423020' : '#6e4926';
-          this.offCtx.fillRect(left, top, w, h);
-          this.offCtx.strokeStyle = chest.locked ? '#d4a359' : '#261a10';
-          this.offCtx.lineWidth = 1;
-          this.offCtx.strokeRect(left, top, w, h);
-          if (!chest.opened) {
-            this.offCtx.fillStyle = '#d4a359';
-            this.offCtx.fillRect(
-              screenX - Math.max(1, Math.floor(w * 0.12)),
-              top + Math.floor(h * 0.35),
-              Math.max(2, Math.floor(w * 0.24)),
-              Math.max(2, Math.floor(h * 0.25))
-            );
+          if (darkAtlas?.ready) {
+            const img = chest.opened ? darkAtlas.props.chestOpen : darkAtlas.props.chest;
+            this.offCtx.drawImage(img, left, top, w, h);
+          } else {
+            this.offCtx.fillStyle = chest.opened ? '#423020' : '#6e4926';
+            this.offCtx.fillRect(left, top, w, h);
+            this.offCtx.strokeStyle = chest.locked ? '#d4a359' : '#261a10';
+            this.offCtx.lineWidth = 1;
+            this.offCtx.strokeRect(left, top, w, h);
           }
         }
       } else if (item.kind === 'shrine') {
         const shrine = item.data as { corrupted: boolean; used: boolean };
-        const w = Math.max(8, Math.floor(spriteH * 0.65));
-        const h = Math.max(10, spriteH);
+        const darkAtlas = getDarkFantasyAtlas();
+        const w = Math.max(10, Math.floor(spriteH * 0.75));
+        const h = Math.max(14, Math.floor(spriteH * 1.35));
         const left = Math.floor(screenX - w / 2);
         const top = floorLine - h;
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(top + h * 0.5)));
@@ -3209,19 +3261,24 @@ export class RaycastRenderer {
           screenX < RENDER_W &&
           transformY < pDepth[checkY * RENDER_W + screenX]
         ) {
-          this.offCtx.fillStyle = '#5c5852';
-          this.offCtx.fillRect(left, top, w, h);
-          this.offCtx.fillStyle = shrine.corrupted
-            ? '#a83636'
-            : shrine.used
-              ? '#6e6a64'
-              : '#5ca3d6';
-          this.offCtx.fillRect(
-            left + Math.floor(w * 0.22),
-            top + Math.floor(h * 0.18),
-            Math.max(2, Math.floor(w * 0.56)),
-            Math.max(2, Math.floor(h * 0.28))
-          );
+          if (darkAtlas?.ready) {
+            const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
+            this.offCtx.drawImage(img, left, top, w, h);
+          } else {
+            this.offCtx.fillStyle = '#5c5852';
+            this.offCtx.fillRect(left, top, w, h);
+            this.offCtx.fillStyle = shrine.corrupted
+              ? '#a83636'
+              : shrine.used
+                ? '#6e6a64'
+                : '#5ca3d6';
+            this.offCtx.fillRect(
+              left + Math.floor(w * 0.22),
+              top + Math.floor(h * 0.18),
+              Math.max(2, Math.floor(w * 0.56)),
+              Math.max(2, Math.floor(h * 0.28))
+            );
+          }
         }
       } else if (item.kind === 'torch') {
         const torch = item.data as { phase: number };
@@ -3844,8 +3901,9 @@ export class RaycastRenderer {
         }
       } else if (item.kind === 'chest') {
         const chest = item.data as { opened: boolean; locked: boolean };
-        const w = Math.max(6, Math.floor(spriteH * 1.15));
-        const h = Math.max(5, spriteH);
+        const darkAtlas = getDarkFantasyAtlas();
+        const w = Math.max(8, Math.floor(spriteH * 1.05));
+        const h = Math.max(8, spriteH);
         const left = Math.floor(screenX - w / 2);
         const top = floorLine - h;
         if (
@@ -3853,25 +3911,22 @@ export class RaycastRenderer {
           screenX < RENDER_W &&
           transformY < this.zBuffer[screenX]
         ) {
-          this.offCtx.fillStyle = chest.opened ? '#423020' : '#6e4926';
-          this.offCtx.fillRect(left, top, w, h);
-          this.offCtx.strokeStyle = chest.locked ? '#d4a359' : '#261a10';
-          this.offCtx.lineWidth = 1;
-          this.offCtx.strokeRect(left, top, w, h);
-          if (!chest.opened) {
-            this.offCtx.fillStyle = '#d4a359';
-            this.offCtx.fillRect(
-              screenX - Math.max(1, Math.floor(w * 0.12)),
-              top + Math.floor(h * 0.35),
-              Math.max(2, Math.floor(w * 0.24)),
-              Math.max(2, Math.floor(h * 0.25))
-            );
+          if (darkAtlas?.ready) {
+            const img = chest.opened ? darkAtlas.props.chestOpen : darkAtlas.props.chest;
+            this.offCtx.drawImage(img, left, top, w, h);
+          } else {
+            this.offCtx.fillStyle = chest.opened ? '#423020' : '#6e4926';
+            this.offCtx.fillRect(left, top, w, h);
+            this.offCtx.strokeStyle = chest.locked ? '#d4a359' : '#261a10';
+            this.offCtx.lineWidth = 1;
+            this.offCtx.strokeRect(left, top, w, h);
           }
         }
       } else if (item.kind === 'shrine') {
         const shrine = item.data as { corrupted: boolean; used: boolean };
-        const w = Math.max(8, Math.floor(spriteH * 0.65));
-        const h = Math.max(10, spriteH);
+        const darkAtlas = getDarkFantasyAtlas();
+        const w = Math.max(10, Math.floor(spriteH * 0.75));
+        const h = Math.max(14, Math.floor(spriteH * 1.35));
         const left = Math.floor(screenX - w / 2);
         const top = floorLine - h;
         if (
@@ -3879,19 +3934,24 @@ export class RaycastRenderer {
           screenX < RENDER_W &&
           transformY < this.zBuffer[screenX]
         ) {
-          this.offCtx.fillStyle = '#5c5852';
-          this.offCtx.fillRect(left, top, w, h);
-          this.offCtx.fillStyle = shrine.corrupted
-            ? '#a83636'
-            : shrine.used
-              ? '#6e6a64'
-              : '#5ca3d6';
-          this.offCtx.fillRect(
-            left + Math.floor(w * 0.22),
-            top + Math.floor(h * 0.18),
-            Math.max(2, Math.floor(w * 0.56)),
-            Math.max(2, Math.floor(h * 0.28))
-          );
+          if (darkAtlas?.ready) {
+            const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
+            this.offCtx.drawImage(img, left, top, w, h);
+          } else {
+            this.offCtx.fillStyle = '#5c5852';
+            this.offCtx.fillRect(left, top, w, h);
+            this.offCtx.fillStyle = shrine.corrupted
+              ? '#a83636'
+              : shrine.used
+                ? '#6e6a64'
+                : '#5ca3d6';
+            this.offCtx.fillRect(
+              left + Math.floor(w * 0.22),
+              top + Math.floor(h * 0.18),
+              Math.max(2, Math.floor(w * 0.56)),
+              Math.max(2, Math.floor(h * 0.28))
+            );
+          }
         }
       } else if (item.kind === 'torch') {
         const torch = item.data as { phase: number };

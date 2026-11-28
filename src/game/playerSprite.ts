@@ -480,11 +480,11 @@ function buildFourByThreeSet(img: HTMLImageElement): ExtractedPoseSet {
   return {
     canvas,
     frontIdle: pick([0]),
-    frontWalk: pick([1, 0, 2, 0]),
+    frontWalk: pick([1, 0, 1, 0]), // Consistently preserves weapon in designated hand
     frontAttack: pick([0, 3, 3]),
     backIdle: pick([4]),
     backWalk: pick([5, 4, 6, 4]),
-    sideWalk: pick([7]),
+    sideWalk: pick([7, 8, 7, 0]), // Animated walking stride for side views
     sideAttack: pick([7, 8, 8]),
     sneak: pick([9]),
     defend: pick([9, 0]),
@@ -511,7 +511,7 @@ function buildKnightNewSet(img: HTMLImageElement): ExtractedPoseSet {
     frontAttack: pick([3, 4]),
     backIdle: pick([5]),
     backWalk: pick([6, 5, 7, 5]),
-    sideWalk: pick([8]),
+    sideWalk: pick([8, 9, 8, 10]), // Fluid leg strides and running motion
     sideAttack: pick([10, 3]),
     sneak: pick([9]),
     defend: pick([11]),
@@ -589,12 +589,25 @@ function selectPoseFromSet(
   } else if (animName === 'DEFEND' || config.blocking) {
     frames = view === 'back' ? set.backIdle : set.defend;
     fps = 5;
-  } else if (view === 'back') {
-    if (isAttack && config.weaponDrawn) {
-      frames = set.sideAttack;
+  } else if (isAttack) {
+    // Attack animations: unarmed punch strike when weapon is sheathed, or directional slashes
+    if (!config.weaponDrawn) {
+      frames = set.sneak.length > 0 ? set.sneak : set.frontIdle;
       fps = 9;
       loop = false;
-    } else if (isWalk || animName === 'JUMP') {
+    } else {
+      if (view === 'front') {
+        frames = set.frontAttack;
+      } else if (view === 'side') {
+        frames = set.sideAttack;
+      } else {
+        frames = set.frontAttack.length > 1 ? set.frontAttack : set.sideAttack;
+      }
+      fps = 9;
+      loop = false;
+    }
+  } else if (view === 'back') {
+    if (isWalk || animName === 'JUMP') {
       frames = set.backWalk;
       fps = animName === 'RUN' ? 10 : 7;
     } else {
@@ -602,21 +615,11 @@ function selectPoseFromSet(
       fps = 3;
     }
   } else if (view === 'side') {
-    if (isAttack && config.weaponDrawn) {
-      frames = set.sideAttack;
-      fps = 9;
-      loop = false;
-    } else {
-      frames = set.sideWalk;
-      fps = animName === 'RUN' ? 10 : 7;
-    }
+    frames = set.sideWalk;
+    fps = animName === 'RUN' ? 10 : 7;
   } else {
     // Front view
-    if (isAttack && config.weaponDrawn) {
-      frames = set.frontAttack;
-      fps = 9;
-      loop = false;
-    } else if (isWalk || animName === 'JUMP') {
+    if (isWalk || animName === 'JUMP') {
       frames = set.frontWalk;
       fps = animName === 'RUN' ? 10 : 7;
     } else if (animName === 'TALK' || animName === 'CHEER' || animName === 'SHOUT') {
