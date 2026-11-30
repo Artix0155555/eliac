@@ -117,6 +117,8 @@ export type ItemKind =
   | 'reagent'
   | 'lockpick'
   | 'torch'
+  | 'repair_kit'
+  | 'consumable'
   | 'relic';
 
 export type WeaponKind = 'sword' | 'dagger' | 'axe' | 'bow' | 'staff';
@@ -144,6 +146,7 @@ export interface GameItem {
   armorStyle?: ArmorStyle;
   durability?: number; // 0..100
   maxDurability?: number;
+  tempered?: boolean;
   enchantments?: ItemEnchantment[];
 }
 
@@ -365,6 +368,9 @@ export interface WorldProp {
     | 'fence'
     | 'lamp_post'
     | 'spire_rock'
+    | 'ruin_pillar'
+    | 'ruin_arch'
+    | 'ruin_broken_arch'
     | 'tavern_table';
   scale: number;
   variant: number;

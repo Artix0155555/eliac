@@ -89,7 +89,9 @@ export function InventoryModal({
         item.kind === 'potion_hp' ||
         item.kind === 'potion_mp' ||
         item.kind === 'potion_breath' ||
-        item.kind === 'torch'
+        item.kind === 'torch' ||
+        item.kind === 'repair_kit' ||
+        item.kind === 'consumable'
       );
     }
     return (
@@ -187,6 +189,11 @@ export function InventoryModal({
                   <div className="text-[11px] text-[#f2e7d5] truncate font-medium">
                     {player.equippedHelmet?.name || 'Vazio'}
                   </div>
+                  {player.equippedHelmet && (
+                    <div className="text-[9px] font-mono-tabular text-[#9ec7a7]">
+                      Durab. {Math.round(player.equippedHelmet.durability ?? 100)}%
+                    </div>
+                  )}
                 </div>
 
                 {/* Armadura */}
@@ -196,14 +203,14 @@ export function InventoryModal({
                   onClick={() =>
                     setSelectedSlotInfo({
                       title: player.equippedArmor.name,
-                      detail: `${player.equippedArmor.description} (Defesa +${player.equippedArmor.power})`,
+                      detail: `${player.equippedArmor.description} (Defesa +${player.equippedArmor.power} · Durabilidade ${Math.round(player.equippedArmor.durability ?? 100)}%)`,
                     })
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       setSelectedSlotInfo({
                         title: player.equippedArmor.name,
-                        detail: `${player.equippedArmor.description} (Defesa +${player.equippedArmor.power})`,
+                        detail: `${player.equippedArmor.description} (Defesa +${player.equippedArmor.power} · Durabilidade ${Math.round(player.equippedArmor.durability ?? 100)}%)`,
                       });
                     }
                   }}
@@ -215,6 +222,9 @@ export function InventoryModal({
                   </span>
                   <div className="text-[11px] text-[#f2e7d5] truncate font-medium">
                     {player.equippedArmor.name}
+                  </div>
+                  <div className="text-[9px] font-mono-tabular text-[#9ec7a7]">
+                    Durab. {Math.round(player.equippedArmor.durability ?? 100)}%
                   </div>
                 </div>
 
@@ -332,6 +342,9 @@ export function InventoryModal({
                   </span>
                   <div className="text-[11px] text-[#f2e7d5] truncate font-medium">
                     {player.equippedWeapon.name}
+                  </div>
+                  <div className="text-[9px] font-mono-tabular text-[#9ec7a7]">
+                    Durab. {Math.round(player.equippedWeapon.durability ?? 100)}%
                   </div>
                 </div>
 
@@ -500,6 +513,8 @@ export function InventoryModal({
                   item.kind === 'potion_mp' ||
                   item.kind === 'potion_breath' ||
                   item.kind === 'torch' ||
+                  item.kind === 'repair_kit' ||
+                  item.kind === 'consumable' ||
                   item.kind === 'weapon' ||
                   item.kind === 'armor' ||
                   item.kind === 'helmet' ||
@@ -509,6 +524,10 @@ export function InventoryModal({
                   item.kind === 'armor' ||
                   item.kind === 'helmet' ||
                   item.kind === 'amulet';
+                const hasDur =
+                  item.kind === 'weapon' ||
+                  item.kind === 'armor' ||
+                  item.kind === 'helmet';
 
                 return (
                   <div
@@ -528,6 +547,7 @@ export function InventoryModal({
                         </div>
                         <div className="text-[10px] font-mono-tabular text-[#b59767] mt-1">
                           Poder {item.power} · {item.value}o
+                          {hasDur ? ` · Durab. ${Math.round(item.durability ?? 100)}%` : ''}
                         </div>
                       </div>
                     </div>

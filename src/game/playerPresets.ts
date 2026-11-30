@@ -2,6 +2,7 @@ import type {
   CharacterClassId,
   FactionId,
   GameItem,
+  PlayerAppearance,
   PlayerAttributes,
   PlayerSkills,
   PlayerState,

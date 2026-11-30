@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getEnemySpriteDrawSource } from '../game/darkFantasyUnits';
 import {
   getPlayerSpriteDrawSource,
   type PlayerSpriteConfig,
@@ -9,12 +10,13 @@ import {
   REF_SPRITE_H,
   type SpriteAtlas,
 } from '../game/spriteSheet';
-import type { NpcSpriteKind, PaletteVariant, SpriteAnimName } from '../game/types';
+import type { EnemyArchetype, NpcSpriteKind, PaletteVariant, SpriteAnimName } from '../game/types';
 
 interface SpritePreviewProps {
   atlas: SpriteAtlas | null;
   anim: SpriteAnimName;
   spriteKind?: NpcSpriteKind;
+  enemyArchetype?: EnemyArchetype;
   palette?: PaletteVariant;
   playerLook?: PlayerSpriteConfig;
   view?: PlayerViewDir;
@@ -27,6 +29,7 @@ export function SpritePreview({
   atlas,
   anim,
   spriteKind = 'warrior',
+  enemyArchetype,
   palette = 'gold',
   playerLook,
   view = 'front',
@@ -49,16 +52,19 @@ export function SpritePreview({
     let rafId = 0;
     const renderFrame = (now: number) => {
       const canvas = canvasRef.current;
-      if (canvas && (playerLook || (atlas && atlas.ready))) {
+      if (canvas && (playerLook || enemyArchetype || (atlas && atlas.ready))) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
           ctx.clearRect(0, 0, width, height);
 
           const elapsed = (now - startRef.current) / 1000;
+          const enemyDraw = enemyArchetype
+            ? getEnemySpriteDrawSource(enemyArchetype, anim, elapsed, false)
+            : null;
           const { canvas: sheet, frame, flipX } = playerLook
             ? getPlayerSpriteDrawSource(playerLook, anim, elapsed, view)
-            : getSpriteDrawSource(atlas!, spriteKind, palette, anim, elapsed);
+            : enemyDraw ?? getSpriteDrawSource(atlas!, spriteKind, palette, anim, elapsed);
 
           const pad = 10;
           const availH = height - pad * 2;
@@ -100,7 +106,7 @@ export function SpritePreview({
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [atlas, anim, spriteKind, palette, playerLook, view, width, height]);
+  }, [atlas, anim, spriteKind, enemyArchetype, palette, playerLook, view, width, height]);
 
   return (
     <canvas

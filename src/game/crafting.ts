@@ -198,6 +198,20 @@ export const CRAFTING_RECIPES: CraftingRecipe[] = [
     ingredients: [{ name: 'Minério de Ferro', qty: 1 }],
     goldCost: 8,
   },
+  {
+    id: 'craft_repair_kit',
+    station: 'forge',
+    result: {
+      name: 'Kit de Reparo do Ferreiro',
+      kind: 'consumable',
+      description: 'Conjunto de pedras de amolar, rebites de aço e óleo de têmpera. Restaura 45 pontos de durabilidade de uma peça de equipamento.',
+      value: 65,
+      power: 45,
+      qty: 1,
+    },
+    ingredients: [{ name: 'Minério de Ferro', qty: 2 }],
+    goldCost: 15,
+  },
 ];
 
 export function countReagent(player: PlayerState, reagentName: string): number {
@@ -247,3 +261,76 @@ export function executeCraftRecipe(
     inventory: nextInv,
   };
 }
+
+export function calculateRepairCost(item: GameItem): number {
+  const cur = item.durability ?? 100;
+  const max = item.maxDurability ?? 100;
+  if (cur >= max) return 0;
+  const missing = max - cur;
+  return Math.max(1, Math.ceil(missing * 0.45));
+}
+
+export interface EnchantmentDefinition {
+  id: string;
+  name: string;
+  statBonus: string;
+  description: string;
+  essenceName: string;
+  goldCost: number;
+  bonusDamage?: number;
+  bonusArmor?: number;
+  bonusMaxHp?: number;
+  bonusMaxMp?: number;
+  bonusRegen?: number;
+}
+
+export const ENCHANTMENT_DEFINITIONS: EnchantmentDefinition[] = [
+  {
+    id: 'enc_fire',
+    name: 'Encanto Ígneo das Cinzas',
+    statBonus: '+6 Dano de Fogo',
+    description: 'Imbui a lâmina com fogo elemental que queima carne e ossos profanos.',
+    essenceName: 'Cogumelo Azul',
+    goldCost: 65,
+    bonusDamage: 6,
+  },
+  {
+    id: 'enc_frost',
+    name: 'Encanto Glacial das Montanhas',
+    statBonus: '+5 Dano de Gelo',
+    description: 'Envolve o aço em geada eterna que reduz o vigor e retalha os inimigos.',
+    essenceName: 'Flor de Luar',
+    goldCost: 60,
+    bonusDamage: 5,
+  },
+  {
+    id: 'enc_holy',
+    name: 'Bênção Sagrada da Vigília',
+    statBonus: '+8 Dano Sagrado',
+    description: 'Consagra a arma nos templos dos Divinos; causa dano letal a mortos-vivos.',
+    essenceName: 'Pérola Abissal',
+    goldCost: 75,
+    bonusDamage: 8,
+  },
+  {
+    id: 'enc_defense',
+    name: 'Têmpera de Aço Rúnico',
+    statBonus: '+5 Armadura & +15 Vida',
+    description: 'Fortalece placas e cotas de malha com encantamento de absorção rúnica.',
+    essenceName: 'Minério de Ferro',
+    goldCost: 70,
+    bonusArmor: 5,
+    bonusMaxHp: 15,
+  },
+  {
+    id: 'enc_mana',
+    name: 'Selo Arcano dos Magos de Iliac',
+    statBonus: '+25 Magicka & +2 Regen/s',
+    description: 'Sintoniza vestimentas e diademas com o fluxo etéreo dos céus.',
+    essenceName: 'Lírio Dourado',
+    goldCost: 80,
+    bonusMaxMp: 25,
+    bonusRegen: 2,
+  },
+];
+

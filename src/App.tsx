@@ -24,13 +24,20 @@ import { AutomapModal } from './components/AutomapModal';
 import { CharacterSheetModal } from './components/CharacterSheetModal';
 import { CraftingModal } from './components/CraftingModal';
 import { DialogueModal } from './components/DialogueModal';
+import { FacePortrait } from './components/FacePortrait';
 import { InventoryModal } from './components/InventoryModal';
 import { MobileControls } from './components/MobileControls';
 import { SkillIcon } from './components/SkillIcon';
 import { SpritePreview } from './components/SpritePreview';
 import { TitleScreen } from './components/TitleScreen';
 import { getClassSkills } from './game/classSkills';
-import { executeCraftRecipe, type CraftingRecipe } from './game/crafting';
+import {
+  calculateRepairCost,
+  countReagent,
+  executeCraftRecipe,
+  type CraftingRecipe,
+  type EnchantmentDefinition,
+} from './game/crafting';
 import { generateFloor, spawnNightCreatures } from './game/dungeonGen';
 import {
   getFloorBiome,
@@ -44,7 +51,7 @@ import {
 } from './game/infiniteWorld';
 import { getKingdomAtWorld, KINGDOM_DEFS } from './game/kingdoms';
 import { addItemToInventory, createInitialPlayer } from './game/playerPresets';
-import { buildPlayerSpriteConfig, inferWeaponKind } from './game/playerSprite';
+import { buildPlayerSpriteConfig, inferHelmetStyle, inferWeaponKind } from './game/playerSprite';
 import {
   RaycastRenderer,
   RENDER_H,
@@ -63,6 +70,7 @@ import type {
   GameState,
   KingdomId,
   LogEntry,
+  PlayerAppearance,
   PlayerState,
   Projectile,
   Quest,
@@ -135,12 +143,12 @@ export default function App() {
   const [hudFloor, setHudFloor] = useState<DungeonFloor>(() => generateFloor(0).floor);
   const [hudTimeOfDay, setHudTimeOfDay] = useState<number>(10.5);
   const [hudWeather, setHudWeather] = useState<WeatherKind>('clear');
-  const [craftTab, setCraftTab] = useState<'alchemy' | 'forge'>('alchemy');
+  const [craftTab, setCraftTab] = useState<'alchemy' | 'forge' | 'repair' | 'enchant'>('alchemy');
   const [quests, setQuests] = useState<Quest[]>([]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [activeNpc, setActiveNpc] = useState<ComplexNpc | null>(null);
   const [contextPrompt, setContextPrompt] = useState<string>('');
-  const [sheetTab, setSheetTab] = useState<'stats' | 'quests'>('stats');
+  const [sheetTab, setSheetTab] = useState<'stats' | 'quests' | 'bestiary'>('stats');
   const [revealedSecrets, setRevealedSecrets] = useState<
     { x: number; y: number; label: string }[]
   >([]);
@@ -278,9 +286,9 @@ export default function App() {
   }, []);
 
   const startNewExpedition = useCallback(
-    (name: string, classId: CharacterClassId) => {
+    (name: string, classId: CharacterClassId, appearance?: PlayerAppearance) => {
       soundFx.playChime();
-      const initialPlayer = createInitialPlayer(name, classId);
+      const initialPlayer = createInitialPlayer(name, classId, appearance);
       const world = new InfiniteWorldManager([]);
       worldRef.current = world;
       dungeonFloorsRef.current = new Map();
@@ -456,17 +464,16 @@ export default function App() {
         return;
       }
 
-      if (!p.weaponDrawn) {
-        p.weaponDrawn = true;
-        pushLog('Você sacou sua arma.', 'info');
-      }
+      // Alternate combo strike between left and right side
+      p.attackSide = p.attackSide === 'left' ? 'right' : 'left';
 
-      const wKind = inferWeaponKind(p.equippedWeapon);
+      const isUnarmed = !p.weaponDrawn;
+      const wKind = isUnarmed ? 'dagger' : inferWeaponKind(p.equippedWeapon);
       p.stamina -= stamCost;
       p.blocking = false;
       p.animTimer = 0;
 
-      if (wKind === 'bow') {
+      if (!isUnarmed && wKind === 'bow') {
         p.actionLock = heavy ? 0.42 : 0.3;
         p.anim = 'ATTACK_BOW';
         swingRef.current = { active: true, heavy, progress: 0 };
@@ -474,17 +481,29 @@ export default function App() {
 
         const sneakMult = p.sneaking ? 1.75 : 1.0;
         const heavyMult = heavy ? 1.45 : 1.0;
+        const enchDmg = (p.equippedWeapon.enchantments ?? [])
+          .filter((e) => e.stat === 'damage')
+          .reduce((sum, e) => sum + e.bonus, 0);
+        const durMult = p.equippedWeapon.durability === 0 ? 0.7 : 1.0;
         const dmg = Math.max(
           6,
           Math.round(
             (p.equippedWeapon.power +
+              enchDmg +
               p.attributes.agility * 0.25 +
               p.skills.archery * 0.35) *
               heavyMult *
               sneakMult *
+              durMult *
               (0.92 + Math.random() * 0.2)
           )
         );
+        if (p.equippedWeapon.durability !== undefined) {
+          const wearChance = p.equippedWeapon.tempered ? 0.5 : 1.0;
+          if (Math.random() < wearChance) {
+            p.equippedWeapon.durability = Math.max(0, p.equippedWeapon.durability - 1);
+          }
+        }
 
         projectilesRef.current.push({
           id: `arrow_${Date.now()}_${Math.random()}`,
@@ -515,7 +534,7 @@ export default function App() {
         zOffset: 0.48,
         scale: heavy ? 0.92 : 0.74,
         duration: heavy ? 0.32 : 0.24,
-        flipX: Math.random() < 0.5,
+        flipX: p.attackSide === 'left',
       });
 
       let hitTarget: DungeonEnemy | ComplexNpc | WorldAnimal | null = null;
@@ -577,16 +596,34 @@ export default function App() {
             : wKind === 'staff'
               ? Math.max(p.skills.destruction, p.skills.longBlade)
               : p.skills.longBlade;
-        const baseDmg =
-          p.equippedWeapon.power +
-          Math.floor(p.attributes.strength * 0.22) +
-          Math.floor(skillVal * 0.25);
+        const enchDmg = !isUnarmed
+          ? (p.equippedWeapon.enchantments ?? [])
+              .filter((e) => e.stat === 'damage')
+              .reduce((sum, e) => sum + e.bonus, 0)
+          : 0;
+        const durMult = !isUnarmed && p.equippedWeapon.durability === 0 ? 0.7 : 1.0;
+        const baseDmg = isUnarmed
+          ? 6 + Math.floor(p.attributes.strength * 0.28)
+          : p.equippedWeapon.power +
+            enchDmg +
+            Math.floor(p.attributes.strength * 0.22) +
+            Math.floor(skillVal * 0.25);
         const dmg = Math.max(
           4,
-          Math.round(baseDmg * heavyMult * sneakMult * (0.9 + Math.random() * 0.25))
+          Math.round(baseDmg * heavyMult * sneakMult * durMult * (0.9 + Math.random() * 0.25))
         );
 
         soundFx.playHit();
+        if (p.weaponDrawn && p.equippedWeapon && p.equippedWeapon.durability !== undefined) {
+          const wearChance = p.equippedWeapon.tempered ? 0.5 : 1.0;
+          if (Math.random() < wearChance) {
+            p.equippedWeapon.durability = Math.max(0, p.equippedWeapon.durability - 1);
+            if (p.equippedWeapon.durability === 0 && Math.random() < 0.35) {
+              pushLog(`Aviso: ${p.equippedWeapon.name} está desgastada! Procure um Ferreiro.`, 'danger');
+            }
+          }
+        }
+
         if (wKind === 'axe') {
           p.skills.heavyArms = Math.min(99, p.skills.heavyArms + (Math.random() < 0.24 ? 1 : 0));
         } else if (wKind === 'staff') {
@@ -615,9 +652,14 @@ export default function App() {
             p.gold += enemy.goldValue;
             enemiesSlainRef.current += 1;
             setStatsSummary((s) => ({ ...s, enemiesSlain: enemiesSlainRef.current }));
+
+            // Bestiary tracking
+            p.defeatedEnemies = p.defeatedEnemies || {};
+            p.defeatedEnemies[enemy.archetype] = (p.defeatedEnemies[enemy.archetype] || 0) + 1;
+
             awardXp(enemy.xpValue);
             pushLog(
-              `${enemy.name} tombou! +${enemy.goldValue} ouro · +${enemy.xpValue} XP.`,
+              `${enemy.name} tombou! +${enemy.goldValue} ouro · +${enemy.xpValue} XP. (Catalogado no Bestiário)`,
               'loot'
             );
 
@@ -737,6 +779,8 @@ export default function App() {
           p.gold += enemy.goldValue;
           enemiesSlainRef.current += 1;
           setStatsSummary((s) => ({ ...s, enemiesSlain: enemiesSlainRef.current }));
+          p.defeatedEnemies = p.defeatedEnemies || {};
+          p.defeatedEnemies[enemy.archetype] = (p.defeatedEnemies[enemy.archetype] || 0) + 1;
           awardXp(enemy.xpValue);
           if (enemy.bountyQuestId) {
             const pq = worldRef.current?.pendingQuests.get(enemy.bountyQuestId);
@@ -1135,22 +1179,58 @@ export default function App() {
         if (item.qty > 1) item.qty -= 1;
         else p.inventory = p.inventory.filter((i) => i.id !== item.id);
         pushLog('Tocha reabastecida com óleo.', 'info');
+      } else if (item.kind === 'repair_kit' || item.kind === 'consumable') {
+        const candidates: GameItem[] = [
+          p.equippedWeapon,
+          p.equippedArmor,
+          ...(p.equippedHelmet ? [p.equippedHelmet] : []),
+        ].filter((eq) => (eq.durability ?? 100) < (eq.maxDurability ?? 100));
+        if (candidates.length === 0) {
+          pushLog('Todos os equipamentos em uso já estão com 100% de durabilidade.', 'info');
+          return;
+        }
+        candidates.sort((a, b) => (a.durability ?? 100) - (b.durability ?? 100));
+        const target = candidates[0];
+        const maxD = target.maxDurability ?? 100;
+        target.durability = Math.min(maxD, (target.durability ?? 100) + (item.power || 45));
+        if (item.qty > 1) item.qty -= 1;
+        else p.inventory = p.inventory.filter((i) => i.id !== item.id);
+        soundFx.playChime();
+        pushLog(
+          `${target.name} reparado para ${Math.round(target.durability)}% com ${item.name}.`,
+          'loot'
+        );
       } else if (item.kind === 'weapon') {
         const old = p.equippedWeapon;
-        p.equippedWeapon = { ...item, qty: 1 };
+        p.equippedWeapon = {
+          ...item,
+          qty: 1,
+          durability: item.durability ?? 100,
+          maxDurability: item.maxDurability ?? 100,
+        };
         p.weaponDrawn = true;
         p.inventory = p.inventory.filter((i) => i.id !== item.id);
         p.inventory = addItemToInventory(p.inventory, old);
         pushLog(`Equipou ${item.name}.`, 'info');
       } else if (item.kind === 'armor') {
         const old = p.equippedArmor;
-        p.equippedArmor = { ...item, qty: 1 };
+        p.equippedArmor = {
+          ...item,
+          qty: 1,
+          durability: item.durability ?? 100,
+          maxDurability: item.maxDurability ?? 100,
+        };
         p.inventory = p.inventory.filter((i) => i.id !== item.id);
         p.inventory = addItemToInventory(p.inventory, old);
         pushLog(`Vestiu ${item.name}.`, 'info');
       } else if (item.kind === 'helmet') {
         const old = p.equippedHelmet;
-        p.equippedHelmet = { ...item, qty: 1 };
+        p.equippedHelmet = {
+          ...item,
+          qty: 1,
+          durability: item.durability ?? 100,
+          maxDurability: item.maxDurability ?? 100,
+        };
         p.inventory = p.inventory.filter((i) => i.id !== item.id);
         if (old) p.inventory = addItemToInventory(p.inventory, old);
         pushLog(`Equipou ${item.name}.`, 'info');
@@ -1294,6 +1374,143 @@ export default function App() {
       soundFx.playChime();
       setHudPlayer({ ...updated });
       pushLog(`Produzido na oficina: ${recipe.result.name}!`, 'loot');
+    },
+    [pushLog]
+  );
+
+  const handleRepairItem = useCallback(
+    (target: string, useKit = false) => {
+      const p = playerRef.current;
+      let item: GameItem | null = null;
+      if (target === 'weapon') item = p.equippedWeapon;
+      else if (target === 'armor') item = p.equippedArmor;
+      else if (target === 'helmet') item = p.equippedHelmet;
+      else item = p.inventory.find((i) => i.id === target) || null;
+
+      if (!item) return;
+      const curDur = item.durability ?? 100;
+      const maxDur = item.maxDurability ?? 100;
+      if (curDur >= maxDur) {
+        pushLog(`${item.name} já está com 100% de durabilidade.`, 'info');
+        return;
+      }
+
+      if (useKit) {
+        const kit = p.inventory.find(
+          (i) => i.kind === 'repair_kit' || i.name.includes('Kit de Reparo')
+        );
+        if (!kit) {
+          pushLog('Nenhum Kit de Reparo disponível na mochila.', 'danger');
+          return;
+        }
+        if (kit.qty > 1) kit.qty -= 1;
+        else p.inventory = p.inventory.filter((i) => i.id !== kit.id);
+        item.durability = Math.min(maxDur, curDur + 45);
+        soundFx.playChime();
+        setHudPlayer({ ...p });
+        pushLog(
+          `${item.name} reparado para ${Math.round(item.durability)}% com Kit de Reparo.`,
+          'loot'
+        );
+        return;
+      }
+
+      const cost = calculateRepairCost(item);
+      if (p.gold < cost) {
+        pushLog(`Ouro insuficiente para consertar (${cost} moedas necessárias).`, 'danger');
+        return;
+      }
+      p.gold -= cost;
+      item.durability = maxDur;
+      item.tempered = true;
+      soundFx.playChime();
+      setHudPlayer({ ...p });
+      pushLog(
+        `Ferreiro consertou e temperou ${item.name} por ${cost} ouro (desgaste reduzido pela metade!).`,
+        'loot'
+      );
+    },
+    [pushLog]
+  );
+
+  const handleEnchantItem = useCallback(
+    (slot: 'weapon' | 'armor', enc: EnchantmentDefinition) => {
+      const p = playerRef.current;
+      const targetItem = slot === 'weapon' ? p.equippedWeapon : p.equippedArmor;
+      if (!targetItem) return;
+      if (targetItem.enchantments?.some((e) => e.id === enc.id)) {
+        pushLog(`${targetItem.name} já possui este encantamento.`, 'info');
+        return;
+      }
+      if (p.gold < enc.goldCost || countReagent(p, enc.essenceName) < 1) {
+        pushLog('Ouro ou essência insuficiente para encantar este item.', 'danger');
+        return;
+      }
+
+      p.gold -= enc.goldCost;
+      let rem = 1;
+      for (const invItem of p.inventory) {
+        if (invItem.name === enc.essenceName && rem > 0) {
+          invItem.qty -= 1;
+          rem -= 1;
+        }
+      }
+      p.inventory = p.inventory.filter((i) => i.qty > 0);
+
+      const added = targetItem.enchantments ? [...targetItem.enchantments] : [];
+      if (enc.bonusDamage) {
+        added.push({
+          id: enc.id,
+          name: enc.name,
+          bonusDesc: enc.statBonus,
+          stat: 'damage',
+          bonus: enc.bonusDamage,
+        });
+      } else if (enc.bonusArmor) {
+        added.push({
+          id: enc.id,
+          name: enc.name,
+          bonusDesc: enc.statBonus,
+          stat: 'armor',
+          bonus: enc.bonusArmor,
+        });
+      } else if (enc.bonusMaxMp) {
+        added.push({
+          id: enc.id,
+          name: enc.name,
+          bonusDesc: enc.statBonus,
+          stat: 'maxMp',
+          bonus: enc.bonusMaxMp,
+        });
+      }
+      if (enc.bonusMaxHp) {
+        p.maxHp += enc.bonusMaxHp;
+        p.hp = Math.min(p.maxHp, p.hp + enc.bonusMaxHp);
+        added.push({
+          id: `${enc.id}_hp`,
+          name: enc.name,
+          bonusDesc: `+${enc.bonusMaxHp} Vida Máx.`,
+          stat: 'maxHp',
+          bonus: enc.bonusMaxHp,
+        });
+      }
+      if (enc.bonusMaxMp) {
+        p.maxMp += enc.bonusMaxMp;
+        p.mp = Math.min(p.maxMp, p.mp + enc.bonusMaxMp);
+      }
+      if (enc.bonusRegen) {
+        added.push({
+          id: `${enc.id}_regen`,
+          name: enc.name,
+          bonusDesc: `+${enc.bonusRegen} Regen MP/s`,
+          stat: 'regenMp',
+          bonus: enc.bonusRegen,
+        });
+      }
+      targetItem.enchantments = added;
+      soundFx.playChime();
+      setHudPlayer({ ...p });
+      pushLog(`${targetItem.name} foi imbuído com ${enc.name} (${enc.statBonus})!`, 'quest');
     },
     [pushLog]
   );
@@ -1705,8 +1922,24 @@ export default function App() {
         if (floor && p.hp > 0) {
           const keys = keysRef.current;
 
-          // Regen & timers
-          p.mp = Math.min(p.maxMp, p.mp + dt * (1.8 + p.attributes.intelligence * 0.03));
+          // Regen & timers (including armor/weapon passive enchantments)
+          const enchList = [
+            ...(p.equippedWeapon.enchantments ?? []),
+            ...(p.equippedArmor.enchantments ?? []),
+          ];
+          const regenMpBonus = enchList
+            .filter((e) => e.stat === 'regenMp')
+            .reduce((s, e) => s + e.bonus, 0);
+          const regenHpBonus = enchList
+            .filter((e) => e.stat === 'regenHp')
+            .reduce((s, e) => s + e.bonus, 0);
+          p.mp = Math.min(
+            p.maxMp,
+            p.mp + dt * (1.8 + p.attributes.intelligence * 0.03 + regenMpBonus)
+          );
+          if (regenHpBonus > 0) {
+            p.hp = Math.min(p.maxHp, p.hp + dt * regenHpBonus);
+          }
           p.stamina = Math.min(
             p.maxStamina,
             p.stamina + dt * (p.blocking ? 4.5 : !p.weaponDrawn ? 20 : 14)
@@ -1948,7 +2181,7 @@ export default function App() {
             }
           }
 
-          // Choose Paperdoll Sprite Animation (with true forward/backward walk!)
+          // Choose Paperdoll Sprite Animation & retain last movement facing direction
           if (p.actionLock <= 0) {
             let desiredAnim: SpriteAnimName = 'IDLE';
             if (p.jumpZ > 0.02) desiredAnim = 'JUMP';
@@ -1957,11 +2190,22 @@ export default function App() {
             else if (mag > 0.1) {
               if (Math.abs(moveForward) >= Math.abs(moveStrafe) * 0.65) {
                 desiredAnim = moveForward >= 0 ? 'WALK_FORWARD' : 'WALK_BACK';
+                p.lastFacingView = moveForward >= 0 ? 'back' : 'front';
+                p.lastFlipX = false;
               } else {
                 desiredAnim = 'WALK';
+                p.lastFacingView = 'side';
+                p.lastFlipX = moveStrafe < 0;
               }
-            } else if (turningLeft) desiredAnim = 'TURN_LEFT';
-            else if (turningRight) desiredAnim = 'TURN_RIGHT';
+            } else if (turningLeft) {
+              desiredAnim = 'TURN_LEFT';
+              p.lastFacingView = 'side';
+              p.lastFlipX = true;
+            } else if (turningRight) {
+              desiredAnim = 'TURN_RIGHT';
+              p.lastFacingView = 'side';
+              p.lastFlipX = false;
+            }
             if (p.anim !== desiredAnim) {
               p.anim = desiredAnim;
               p.animTimer = 0;
@@ -2039,6 +2283,9 @@ export default function App() {
                     p.gold += enemy.goldValue;
                     enemiesSlainRef.current += 1;
                     setStatsSummary((s) => ({ ...s, enemiesSlain: enemiesSlainRef.current }));
+                    p.defeatedEnemies = p.defeatedEnemies || {};
+                    p.defeatedEnemies[enemy.archetype] =
+                      (p.defeatedEnemies[enemy.archetype] || 0) + 1;
                     awardXp(enemy.xpValue);
                     pushLog(
                       `${enemy.name} tombou sob ${projName}! +${enemy.goldValue} ouro.`,
@@ -2138,10 +2385,38 @@ export default function App() {
               enemy.stateTimer -= dt;
               if (enemy.stateTimer <= 0) {
                 if (dist < 1.55) {
-                  const armorMit = Math.floor(
-                    (p.equippedArmor.power + (p.equippedHelmet?.power ?? 0)) * 0.45
-                  );
+                  const armorEnchBonus = (p.equippedArmor.enchantments ?? [])
+                    .filter((e) => e.stat === 'armor')
+                    .reduce((s, e) => s + e.bonus, 0);
+                  const armorEff =
+                    p.equippedArmor.durability === 0
+                      ? p.equippedArmor.power * 0.5
+                      : p.equippedArmor.power;
+                  const helmetEff =
+                    p.equippedHelmet?.durability === 0
+                      ? (p.equippedHelmet?.power ?? 0) * 0.5
+                      : p.equippedHelmet?.power ?? 0;
+                  const armorMit = Math.floor((armorEff + helmetEff + armorEnchBonus) * 0.45);
                   const rawDmg = Math.max(3, enemy.damage - armorMit);
+                  if (p.equippedArmor && p.equippedArmor.durability !== undefined) {
+                    const wearChance = p.equippedArmor.tempered ? 0.5 : 1.0;
+                    if (Math.random() < wearChance) {
+                      p.equippedArmor.durability = Math.max(0, p.equippedArmor.durability - 1);
+                      if (p.equippedArmor.durability === 0 && Math.random() < 0.25) {
+                        pushLog(
+                          `Aviso: ${p.equippedArmor.name} perdeu proteção! Conserte no Ferreiro.`,
+                          'danger'
+                        );
+                      }
+                    }
+                  }
+                  if (p.equippedHelmet && p.equippedHelmet.durability !== undefined) {
+                    const wearChance = p.equippedHelmet.tempered ? 0.5 : 1.0;
+                    if (Math.random() < wearChance) {
+                      p.equippedHelmet.durability = Math.max(0, p.equippedHelmet.durability - 1);
+                    }
+                  }
+
                   if (p.blocking) {
                     const dmg = Math.max(1, Math.round(rawDmg * 0.25));
                     p.hp -= dmg;
@@ -2685,13 +2960,11 @@ export default function App() {
               className="relative w-12 h-14 sm:w-15 sm:h-[68px] rounded-md bg-[#120e0b]/92 border-2 border-[#755b3c] shadow-[0_4px_14px_rgba(0,0,0,0.75)] flex items-center justify-center shrink-0 cursor-pointer hover:border-[#c5954b] transition-colors"
               title="Abrir Ficha do Personagem"
             >
-              <SpritePreview
-                atlas={atlas}
-                anim={hudPlayer.anim}
-                palette="gold"
-                playerLook={buildPlayerSpriteConfig(hudPlayer)}
-                width={50}
-                height={60}
+              <FacePortrait
+                classId={hudPlayer.classId}
+                appearance={hudPlayer.appearance}
+                helmetStyle={inferHelmetStyle(hudPlayer.equippedHelmet)}
+                size={48}
               />
               <span className="absolute -bottom-1.5 -right-1.5 min-w-[22px] h-[18px] px-1 rounded-full bg-[#17120d] border border-[#c5954b] text-[10px] font-mono-tabular font-bold text-[#f2e7d5] flex items-center justify-center shadow">
                 {hudPlayer.level}
@@ -3295,6 +3568,11 @@ export default function App() {
           onRevealSecretOnMap={(x, y, label) => {
             setRevealedSecrets((prev) => [...prev, { x, y, label }]);
           }}
+          onOpenCraftStation={(station) => {
+            setCraftTab(station);
+            setActiveNpc(null);
+            setGameState('CRAFTING');
+          }}
           onLog={pushLog}
         />
       )}
@@ -3342,6 +3620,8 @@ export default function App() {
           player={hudPlayer}
           initialStation={craftTab}
           onCraft={handleCraftRecipe}
+          onRepairItem={handleRepairItem}
+          onEnchantItem={handleEnchantItem}
           onClose={() => setGameState('PLAYING')}
         />
       )}

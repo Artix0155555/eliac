@@ -91,6 +91,7 @@ interface ExtractedPoseSet {
   frontAttack: SpriteFrame[];
   backIdle: SpriteFrame[];
   backWalk: SpriteFrame[];
+  sideIdle: SpriteFrame[];
   sideWalk: SpriteFrame[];
   sideAttack: SpriteFrame[];
   sneak: SpriteFrame[];
@@ -320,8 +321,8 @@ function normalizeBoxesToCanvas(
   const standRefH = heights.length > 0 ? heights[Math.floor(heights.length / 2)] : Math.round(srcCanvas.height / rows);
   const scale = REF_H / Math.max(20, standRefH);
 
-  const slotW = 168;
-  const slotH = 148;
+  const slotW = 224;
+  const slotH = 168;
   const outCanvas = document.createElement('canvas');
   outCanvas.width = cols * slotW;
   outCanvas.height = rows * slotH;
@@ -333,8 +334,9 @@ function normalizeBoxesToCanvas(
     if (!box) return null;
     const col = idx % cols;
     const row = Math.floor(idx / cols);
-    const targetW = Math.min(slotW - 4, Math.max(16, Math.round(box.w * scale)));
-    const targetH = Math.min(slotH - 4, Math.max(16, Math.round(box.h * scale)));
+    const fitScale = Math.min(scale, (slotW - 6) / Math.max(1, box.w), (slotH - 6) / Math.max(1, box.h));
+    const targetW = Math.max(16, Math.round(box.w * fitScale));
+    const targetH = Math.max(16, Math.round(box.h * fitScale));
     const dx = col * slotW + Math.floor((slotW - targetW) / 2);
     const dy = (row + 1) * slotH - targetH - 4;
     octx.drawImage(srcCanvas, box.x, box.y, box.w, box.h, dx, dy, targetW, targetH);
@@ -480,14 +482,15 @@ function buildFourByThreeSet(img: HTMLImageElement): ExtractedPoseSet {
   return {
     canvas,
     frontIdle: pick([0]),
-    frontWalk: pick([1, 0, 1, 0]), // Consistently preserves weapon in designated hand
-    frontAttack: pick([0, 3, 3]),
+    frontWalk: pick([1, 0]),
+    frontAttack: pick([3, 8]),
     backIdle: pick([4]),
     backWalk: pick([5, 4, 6, 4]),
-    sideWalk: pick([7, 8, 7, 0]), // Animated walking stride for side views
-    sideAttack: pick([7, 8, 8]),
+    sideIdle: pick([2]),
+    sideWalk: pick([2, 7]),
+    sideAttack: pick([3, 8]),
     sneak: pick([9]),
-    defend: pick([9, 0]),
+    defend: pick([9]),
     hurt: pick([10]),
     die: pick([11]),
   };
@@ -495,7 +498,7 @@ function buildFourByThreeSet(img: HTMLImageElement): ExtractedPoseSet {
 
 function buildKnightNewSet(img: HTMLImageElement): ExtractedPoseSet {
   // Brand-new 5/5/4 Knight sheet on #00FF00 chroma-key green:
-  // Row 0 (0..4): 0=front idle, 1=front walk 1, 2=front walk 2, 3=slash right, 4=slash left
+  // Row 0 (0..4): 0=front idle, 1=front walk, 2=side upright stride, 3=slash right, 4=slash left
   // Row 1 (5..9): 5=back idle, 6=back walk 1, 7=back walk 2, 8=side run right, 9=side sneak right
   // Row 2 (10..13): 10=side lunge attack, 11=shield defend, 12=hurt recoil, 13=fallen die
   const { canvas, frames } = extractChromaRowIslandAtlas(img, [0, 1, 5, 6, 7]);
@@ -507,11 +510,12 @@ function buildKnightNewSet(img: HTMLImageElement): ExtractedPoseSet {
   return {
     canvas,
     frontIdle: pick([0]),
-    frontWalk: pick([1, 0, 2, 0]),
+    frontWalk: pick([1, 0]),
     frontAttack: pick([3, 4]),
     backIdle: pick([5]),
     backWalk: pick([6, 5, 7, 5]),
-    sideWalk: pick([8, 9, 8, 10]), // Fluid leg strides and running motion
+    sideIdle: pick([2]),
+    sideWalk: pick([2, 8]),
     sideAttack: pick([10, 3]),
     sneak: pick([9]),
     defend: pick([11]),
@@ -593,7 +597,7 @@ function selectPoseFromSet(
     // Attack animations: unarmed punch strike when weapon is sheathed, or directional slashes
     if (!config.weaponDrawn) {
       frames = set.sneak.length > 0 ? set.sneak : set.frontIdle;
-      fps = 9;
+      fps = 8;
       loop = false;
     } else {
       if (view === 'front') {
@@ -603,25 +607,36 @@ function selectPoseFromSet(
       } else {
         frames = set.frontAttack.length > 1 ? set.frontAttack : set.sideAttack;
       }
-      fps = 9;
+      fps = 7;
       loop = false;
     }
   } else if (view === 'back') {
     if (isWalk || animName === 'JUMP') {
       frames = set.backWalk;
-      fps = animName === 'RUN' ? 10 : 7;
+      fps = animName === 'RUN' ? 9 : 6.5;
     } else {
       frames = set.backIdle;
       fps = 3;
     }
   } else if (view === 'side') {
-    frames = set.sideWalk;
-    fps = animName === 'RUN' ? 10 : 7;
+    if (isWalk || animName === 'JUMP') {
+      frames = set.sideWalk;
+      fps = animName === 'RUN' ? 9 : 6.5;
+    } else if (animName === 'TURN_LEFT' || animName === 'TURN_RIGHT') {
+      frames = [set.sideIdle[0], set.sideWalk[set.sideWalk.length - 1] ?? set.sideIdle[0]];
+      fps = 4;
+    } else if (animName === 'TALK' || animName === 'CHEER' || animName === 'SHOUT') {
+      frames = [set.sideIdle[0], set.sideWalk[0] ?? set.sideIdle[0]];
+      fps = 3.5;
+    } else {
+      frames = set.sideIdle;
+      fps = 3;
+    }
   } else {
     // Front view
     if (isWalk || animName === 'JUMP') {
       frames = set.frontWalk;
-      fps = animName === 'RUN' ? 10 : 7;
+      fps = animName === 'RUN' ? 9 : 6;
     } else if (animName === 'TALK' || animName === 'CHEER' || animName === 'SHOUT') {
       frames = [set.frontIdle[0], set.frontWalk[0] ?? set.frontIdle[0]];
       fps = 3.5;

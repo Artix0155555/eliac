@@ -31,6 +31,7 @@ interface DialogueModalProps {
   onUpdatePlayer: (updater: (prev: PlayerState) => PlayerState) => void;
   onUpdateQuests: (updater: (prev: Quest[]) => Quest[]) => void;
   onRevealSecretOnMap: (x: number, y: number, label: string) => void;
+  onOpenCraftStation?: (station: 'alchemy' | 'forge' | 'repair' | 'enchant') => void;
   onLog: (text: string, tone?: 'info' | 'dialogue' | 'quest' | 'loot' | 'danger') => void;
 }
 
@@ -53,6 +54,7 @@ export function DialogueModal({
   onUpdatePlayer,
   onUpdateQuests,
   onRevealSecretOnMap,
+  onOpenCraftStation,
   onLog,
 }: DialogueModalProps) {
   const [tab, setTab] = useState<DialogueTab>('talk');
@@ -600,6 +602,34 @@ export function DialogueModal({
                     <span className="text-xs font-mono-tabular text-[#e8b968]">
                       {effDisp >= 75 ? 'Grátis' : '15 moedas'}
                     </span>
+                  </button>
+                )}
+
+                {(npc.isBlacksmith || npc.name.toLowerCase().includes('ferreiro')) && onOpenCraftStation && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playUiClick();
+                      onOpenCraftStation('repair');
+                    }}
+                    className="rpg-btn text-left px-4 py-2.5 rounded-sm text-sm flex items-center justify-between border-[#8c6228] hover:border-[#d4a359] cursor-pointer"
+                  >
+                    <span className="text-[#f0cf6e]">Ferraria: Reparar &amp; Temperar Equipamentos</span>
+                    <span className="text-xs font-mono-tabular text-[#b59767]">Ouro / Kits</span>
+                  </button>
+                )}
+
+                {(npc.isEnchanter || npc.name.toLowerCase().includes('encantador')) && onOpenCraftStation && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playUiClick();
+                      onOpenCraftStation('enchant');
+                    }}
+                    className="rpg-btn text-left px-4 py-2.5 rounded-sm text-sm flex items-center justify-between border-[#3b5e8c] hover:border-[#73a8e8] cursor-pointer"
+                  >
+                    <span className="text-[#9cc2e3]">Altar Arcano: Encantar Artefatos</span>
+                    <span className="text-xs font-mono-tabular text-[#8ab5d9]">Essências</span>
                   </button>
                 )}
 

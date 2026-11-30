@@ -212,6 +212,15 @@ function buildProcShop(includeGear: boolean): GameItem[] {
       power: 60,
       qty: 3,
     },
+    {
+      id: wuid('shp_rep'),
+      name: 'Kit de Reparo do Ferreiro',
+      kind: 'consumable',
+      description: 'Restaura 45 pontos de durabilidade de armas e armaduras.',
+      value: 65,
+      power: 45,
+      qty: 2,
+    },
   ];
   if (includeGear) {
     items.push({
@@ -661,13 +670,33 @@ export class InfiniteWorldManager {
         bountyQuestId: bountyId,
       });
 
-      const npcCount = 4;
+      const npcCount = 5;
+      const cityPalettes: PaletteVariant[] = ['gold', 'crimson', 'cobalt', 'emerald', 'violet'];
+      const hairColors = ['#3b281c', '#1c1917', '#c59b47', '#8e3a24', '#8e959e'];
+      const skinTones = ['#eac2a4', '#c98e68', '#f0d8c8', '#7d5238', '#d6a481'];
       for (let i = 0; i < npcCount; i++) {
         const npcId = wuid('knpc');
-        const name = kDef.npcNames[(Math.abs(cx * 3 + cy * 5) + i) % kDef.npcNames.length];
-        const title = kDef.npcTitles[(Math.abs(cx + cy * 2) + i) % kDef.npcTitles.length];
+        const baseName = kDef.npcNames[(Math.abs(cx * 3 + cy * 5) + i) % kDef.npcNames.length];
+        const isBlacksmith = i === 1;
+        const isPriest = i === 2;
+        const isEnchanter = i === 3;
+        const rolePrefix = isBlacksmith
+          ? 'Ferreiro '
+          : isPriest
+            ? 'Sacerdote '
+            : isEnchanter
+              ? 'Encantador '
+              : '';
+        const name = `${rolePrefix}${baseName}`;
+        const title = isBlacksmith
+          ? `Mestre Ferreiro · ${poiName}`
+          : isEnchanter
+            ? `Encantador Arcano · ${poiName}`
+            : `${kDef.npcTitles[(Math.abs(cx + cy * 2) + i) % kDef.npcTitles.length]} · ${kDef.name}`;
+        // Guarantee every NPC in the same city has a distinct spriteKind & palette
         const spriteKind = npcSprites[(i + Math.abs(cx + cy)) % npcSprites.length];
-        const nWx = ox + 12 + i * 2.2;
+        const npcPalette = cityPalettes[(i + Math.abs(cx * 2 + cy)) % cityPalettes.length];
+        const nWx = ox + 11.2 + i * 2.1;
         const nWy = oy + 14.5 + (i % 2 === 0 ? 1.8 : -1.4);
 
         let questId: string | undefined;
@@ -676,9 +705,9 @@ export class InfiniteWorldManager {
           this.pendingQuests.set(bountyId, {
             id: bountyId,
             title: `Ameaça às Portas de ${poiName}`,
-            description: `${name} pede que você derrote o Líder ${questEnemyTpl.name} rondando os arredores de ${poiName} (${Math.floor(targetEx)}, ${Math.floor(targetEy)}).`,
+            description: `${baseName} pede que você derrote o Líder ${questEnemyTpl.name} rondando os arredores de ${poiName} (${Math.floor(targetEx)}, ${Math.floor(targetEy)}).`,
             giverNpcId: npcId,
-            giverName: `${name} (${poiName})`,
+            giverName: `${baseName} (${poiName})`,
             faction: kDef.primaryFaction,
             floorDepth: 0,
             kind: 'bounty',
@@ -697,11 +726,11 @@ export class InfiniteWorldManager {
         npcs.push({
           id: npcId,
           name: `${name} de ${poiName}`,
-          title: `${title} · ${kDef.name}`,
+          title,
           faction: kDef.primaryFaction,
-          temperament: i === 1 ? 'nobre' : i === 2 ? 'erudito' : 'mercenario',
+          temperament: i === 1 ? 'mercenario' : i === 2 ? 'erudito' : i === 3 ? 'erudito' : i === 4 ? 'nobre' : 'ladino',
           spriteKind,
-          palette: kDef.palette,
+          palette: npcPalette,
           x: nWx,
           y: nWy,
           homeX: nWx,
@@ -717,14 +746,26 @@ export class InfiniteWorldManager {
           dead: false,
           anim: 'IDLE',
           animTimer: Math.random() * 2,
-          greeting: `Bem-vindo a ${poiName}, viajante! Estas terras pertencem a ${kDef.name}.`,
+          greeting: isBlacksmith
+            ? `Bem-vindo à forja de ${poiName}! Traga aço gasto que eu o reparo e tempero na hora.`
+            : isEnchanter
+              ? `As energias de ${kDef.name} fluem fortes aqui. Traga essências se quiser encantar seu equipamento.`
+              : `Bem-vindo a ${poiName}, viajante! Estas terras pertencem a ${kDef.name}.`,
           rumor: `Há ruínas antigas e masmorras escondidas além das estradas de ${poiName}.`,
           secretHint: `A entrada da ${`Cripta de ${poiName}`} fica logo ao norte da muralha em (${pWx}, ${pWy}).`,
           secretTarget: { x: pWx, y: pWy, label: `Cripta de ${poiName}` },
-          trainSkill: i === 0 ? 'longBlade' : i === 1 ? 'etiquette' : i === 2 ? 'restoration' : 'mercantile',
+          trainSkill: i === 0 ? 'longBlade' : isBlacksmith ? 'heavyArms' : isPriest ? 'restoration' : isEnchanter ? 'destruction' : 'mercantile',
           trainCost: 42 + distTier * 10,
-          isPriest: i === 2,
-          shopItems: buildProcShop(i === 0 || i === 3),
+          isPriest,
+          isBlacksmith,
+          isEnchanter,
+          appearance: {
+            hairColor: hairColors[(i + Math.abs(cx)) % hairColors.length],
+            skinTone: skinTones[(i + Math.abs(cy)) % skinTones.length],
+            scale: 0.87 + i * 0.03,
+            role: title,
+          },
+          shopItems: buildProcShop(i === 0 || isBlacksmith || i === 4),
           questId,
           memory: {
             metCount: 0,
@@ -777,6 +818,11 @@ export class InfiniteWorldManager {
         { x: ox + 18.5, y: oy + 15.5, phase: 1.8 },
         { x: ox + 15.2, y: oy + 21.3, phase: 2.9 },
         { x: ox + 17.8, y: oy + 21.3, phase: 4.1 }
+      );
+      // Flanking temple pillars (only at temple sanctuary entrance)
+      worldProps.push(
+        { id: wuid('tpl_pil1'), x: ox + 14.1, y: oy + 21.6, kind: 'ruin_pillar', scale: 1.15, variant: 0 },
+        { id: wuid('tpl_pil2'), x: ox + 18.9, y: oy + 21.6, kind: 'ruin_pillar', scale: 1.15, variant: 0 }
       );
       chests.push({
         id: wuid('chest_t'),
@@ -879,7 +925,7 @@ export class InfiniteWorldManager {
       tiles[15][11] = 0;
       tiles[15][20] = 0;
 
-      // Corrupted or ancient shrine + chest
+      // Corrupted or ancient shrine + chest + sparse ruin pillars/arches exclusively at ruins
       shrines.push({
         id: wuid('shrine_r'),
         x: ox + 15.5,
@@ -889,6 +935,12 @@ export class InfiniteWorldManager {
         used: false,
         corrupted: hash2dWorld(cx, cy, this.seed + 19) > 0.4,
       });
+      worldProps.push(
+        { id: wuid('ruin_arch'), x: ox + 15.5, y: oy + 10.6, kind: 'ruin_arch', scale: 1.45, variant: 0 },
+        { id: wuid('ruin_pil1'), x: ox + 13.4, y: oy + 15.5, kind: 'ruin_pillar', scale: 1.05, variant: 0 },
+        { id: wuid('ruin_pil2'), x: ox + 17.6, y: oy + 15.5, kind: 'ruin_pillar', scale: 1.05, variant: 0 },
+        { id: wuid('ruin_brk'), x: ox + 19.4, y: oy + 19.2, kind: 'ruin_broken_arch', scale: 1.35, variant: 0 }
+      );
       chests.push({
         id: wuid('chest_r'),
         x: ox + 18.5,
@@ -1180,13 +1232,14 @@ export class InfiniteWorldManager {
               variant: 0,
             });
           }
-          if ((biome === 'mountain' || biome === 'volcanic') && propR > 0.62) {
+          if ((biome === 'mountain' || biome === 'volcanic') && propR > 0.84) {
+            const isRareCrag = h > 2.05 && propR > 0.955;
             worldProps.push({
               id: wuid('sp'),
               x: wx + 0.5,
               y: wy + 0.5,
-              kind: h > 1.75 ? 'spire_rock' : 'rock',
-              scale: h > 1.75 ? 1.35 : 0.65,
+              kind: isRareCrag ? 'spire_rock' : 'rock',
+              scale: isRareCrag ? 1.35 : 0.65,
               variant: (wx + wy) % 2,
             });
           }

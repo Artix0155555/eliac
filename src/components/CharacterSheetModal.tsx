@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ScrollText, User, X } from 'lucide-react';
+import { BookOpen, ScrollText, ShieldAlert, User, X } from 'lucide-react';
+import { BESTIARY_DATA } from '../game/bestiary';
 import { getClassSkills } from '../game/classSkills';
 import { describeQuestProgress, getFactionSummary, SKILL_LABELS } from '../game/npcEngine';
 import { buildPlayerSpriteConfig, type PlayerViewDir } from '../game/playerSprite';
 import type { SpriteAtlas } from '../game/spriteSheet';
-import type { FactionId, PlayerSkills, PlayerState, Quest } from '../game/types';
+import type { EnemyArchetype, FactionId, PlayerSkills, PlayerState, Quest } from '../game/types';
 import { SkillIcon } from './SkillIcon';
 import { SpritePreview } from './SpritePreview';
 
@@ -12,7 +13,7 @@ interface CharacterSheetModalProps {
   atlas: SpriteAtlas | null;
   player: PlayerState;
   quests: Quest[];
-  initialTab?: 'stats' | 'quests';
+  initialTab?: 'stats' | 'quests' | 'bestiary';
   onUnequipSlot: (slot: 'helmet' | 'amulet') => void;
   onToggleWeaponDrawn: () => void;
   onClose: () => void;
@@ -27,10 +28,13 @@ export function CharacterSheetModal({
   onToggleWeaponDrawn,
   onClose,
 }: CharacterSheetModalProps) {
-  const [tab, setTab] = useState<'stats' | 'quests'>(initialTab);
+  const [tab, setTab] = useState<'stats' | 'quests' | 'bestiary'>(initialTab);
+  const [selectedBestiaryIndex, setSelectedBestiaryIndex] = useState<number>(0);
   const [previewView, setPreviewView] = useState<PlayerViewDir>('front');
   const playerLook = buildPlayerSpriteConfig(player);
   const classSkills = getClassSkills(player.classId);
+
+  const totalSlain = Object.values(player.defeatedEnemies || {}).reduce((acc, n) => acc + n, 0);
 
   return (
     <div className="fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4">
@@ -40,13 +44,17 @@ export function CharacterSheetModal({
           <div className="flex items-center gap-3">
             {tab === 'quests' ? (
               <ScrollText className="w-5 h-5 text-[#e8b968]" />
+            ) : tab === 'bestiary' ? (
+              <BookOpen className="w-5 h-5 text-[#c43e33]" />
             ) : (
               <User className="w-5 h-5 text-[#d4a359]" />
             )}
             <h2 className="font-display text-lg font-semibold text-[#f2e7d5]">
               {tab === 'quests'
                 ? `Diário de Missões · ${player.name}`
-                : `${player.name} · ${player.className} (Nível ${player.level})`}
+                : tab === 'bestiary'
+                  ? `Bestiário de Iliac · Criaturas & Pontos Fracos`
+                  : `${player.name} · ${player.className} (Nível ${player.level})`}
             </h2>
           </div>
           <button
@@ -59,7 +67,7 @@ export function CharacterSheetModal({
           </button>
         </div>
 
-        {/* Tabs (Ficha & Diário de Missões — Mochila fica em janela própria) */}
+        {/* Tabs (Ficha, Missões, Bestiário) */}
         <div className="flex items-center justify-between px-5 py-2.5 border-b border-[#2b2219] bg-[#120f0c]">
           <div className="flex gap-1.5">
             <button
@@ -83,6 +91,17 @@ export function CharacterSheetModal({
               }`}
             >
               Diário de Missões ({quests.filter((q) => q.status === 'active').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('bestiary')}
+              className={`px-3 py-1.5 text-xs rounded-sm cursor-pointer ${
+                tab === 'bestiary'
+                  ? 'bg-[#8c6228] text-[#fbf5ea]'
+                  : 'bg-[#1a1510] text-[#b4a58d]'
+              }`}
+            >
+              Bestiário ({totalSlain} abatidos)
             </button>
           </div>
           <div className="text-xs font-mono-tabular text-[#e8b968]">
@@ -298,6 +317,174 @@ export function CharacterSheetModal({
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {tab === 'bestiary' && (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              {/* Enemy Selector List */}
+              <div className="md:col-span-5 flex flex-col gap-2">
+                <div className="text-xs font-mono-tabular text-[#a5967f] uppercase tracking-wider mb-1">
+                  Catálogo de Ameaças ({BESTIARY_DATA.length})
+                </div>
+                {BESTIARY_DATA.map((entry, idx) => {
+                  const kills = player.defeatedEnemies?.[entry.archetype] || 0;
+                  const isSelected = selectedBestiaryIndex === idx;
+                  return (
+                    <button
+                      key={entry.archetype}
+                      type="button"
+                      onClick={() => setSelectedBestiaryIndex(idx)}
+                      className={`p-3 rounded-sm border text-left transition-all cursor-pointer flex items-center justify-between ${
+                        isSelected
+                          ? 'bg-[#2a1c12] border-[#d4a359] shadow-[0_0_12px_rgba(212,163,89,0.18)]'
+                          : kills > 0
+                            ? 'bg-[#15110e] border-[#3a2c20] hover:border-[#6a533f]'
+                            : 'bg-[#100c0a] border-[#221a14] opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`w-3 h-3 rounded-full ${
+                            entry.danger === 'Chefe'
+                              ? 'bg-[#c43e33]'
+                              : entry.danger === 'Perigoso'
+                                ? 'bg-[#d4a359]'
+                                : 'bg-[#5c8a6f]'
+                          }`}
+                        />
+                        <div>
+                          <div className="font-display text-xs font-semibold text-[#f2e7d5]">
+                            {entry.name}
+                          </div>
+                          <div className="text-[10px] text-[#8f806b]">{entry.category}</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div
+                          className={`text-xs font-mono-tabular font-bold ${
+                            kills > 0 ? 'text-[#73b87e]' : 'text-[#6d5b4a]'
+                          }`}
+                        >
+                          {kills > 0 ? `${kills} abatidos` : 'Não avistado'}
+                        </div>
+                        <div className="text-[9px] text-[#9c8b74]">{entry.danger}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Enemy Details Pane */}
+              {(() => {
+                const current = BESTIARY_DATA[selectedBestiaryIndex] || BESTIARY_DATA[0];
+                const kills = player.defeatedEnemies?.[current.archetype] || 0;
+                return (
+                  <div className="md:col-span-7 rpg-subpanel p-5 rounded-sm flex flex-col gap-4">
+                    <div className="border-b border-[#36291e] pb-3 flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-[#0e0b08] border border-[#3d2e20] rounded-xs p-1 shrink-0">
+                          <SpritePreview
+                            atlas={atlas}
+                            anim="IDLE"
+                            enemyArchetype={current.archetype as EnemyArchetype}
+                            spriteKind={current.spriteKind}
+                            palette={current.palette}
+                            width={68}
+                            height={78}
+                          />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-display text-base font-bold text-[#f2e7d5]">
+                              {current.name}
+                            </h3>
+                            <span
+                              className={`text-[10px] font-mono-tabular px-1.5 py-0.5 rounded-xs border font-semibold ${
+                                current.danger === 'Chefe'
+                                  ? 'border-[#b9382c] bg-[#2a100d] text-[#ff7b6b]'
+                                  : current.danger === 'Perigoso'
+                                    ? 'border-[#b58133] bg-[#251808] text-[#f0cf78]'
+                                    : 'border-[#456b50] bg-[#0c1c11] text-[#9de0a8]'
+                              }`}
+                            >
+                              {current.danger}
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#a5967f] italic mt-0.5">{current.title}</div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-mono-tabular font-bold text-[#e8b968]">
+                          {kills} derrotados
+                        </span>
+                        <div className="text-[10px] text-[#7d6c59]">
+                          XP base: +{current.baseXp} · Ouro: ~{current.baseGold}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Lore description */}
+                    <div className="bg-[#120e0b] border border-[#2b2118] p-3 rounded-xs text-xs text-[#dcd2be] leading-relaxed">
+                      {current.lore}
+                    </div>
+
+                    {/* Weaknesses */}
+                    <div>
+                      <div className="text-xs font-display font-semibold text-[#e8b968] flex items-center gap-1.5 mb-2">
+                        <span className="text-[#e25345]">⚔</span> Pontos Fracos &amp; Vulnerabilidades
+                      </div>
+                      <div className="space-y-1.5">
+                        {current.weaknesses.map((w, i) => (
+                          <div
+                            key={i}
+                            className="bg-[#1c120e] border border-[#4a261a] p-2 rounded-xs flex items-baseline justify-between gap-2 text-xs"
+                          >
+                            <span className="font-semibold text-[#f58476]">{w.element}</span>
+                            <span className="text-[#c7baa4] text-[11px] text-right">{w.desc}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Resistances */}
+                    <div>
+                      <div className="text-xs font-display font-semibold text-[#9fb8cf] flex items-center gap-1.5 mb-2">
+                        <span>🛡</span> Resistências &amp; Imunidades
+                      </div>
+                      <div className="space-y-1.5">
+                        {current.resistances.map((r, i) => (
+                          <div
+                            key={i}
+                            className="bg-[#0f151c] border border-[#233547] p-2 rounded-xs flex items-baseline justify-between gap-2 text-xs"
+                          >
+                            <span className="font-semibold text-[#78aed9]">{r.element}</span>
+                            <span className="text-[#a5b9cb] text-[11px] text-right">{r.desc}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Rewards / Loot Table */}
+                    <div>
+                      <div className="text-xs font-display font-semibold text-[#d4a359] flex items-center gap-1.5 mb-2">
+                        <span>💰</span> Recompensas &amp; Despojos Típicos
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {current.rewards.map((rw, i) => (
+                          <div
+                            key={i}
+                            className="bg-[#14100c] border border-[#33261a] p-2 rounded-xs text-xs"
+                          >
+                            <div className="font-semibold text-[#f2e7d5]">{rw.item}</div>
+                            <div className="text-[10px] text-[#8f806b] mt-0.5">{rw.desc}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

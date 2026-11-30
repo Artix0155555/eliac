@@ -19,11 +19,13 @@ import {
 } from './spriteSheet';
 import { getVfxDrawSource } from './vfxSprites';
 import { getDarkFantasyAtlas, getDarkFantasyTextureUint32 } from './darkFantasyAtlas';
+import { getEnemySpriteDrawSource, getPixelAnimalSprites } from './darkFantasyUnits';
 import type {
   AnimalKind,
   BiomeKind,
   CraftingStation,
   DungeonFloor,
+  EnemyArchetype,
   HarvestNode,
   NpcSpriteKind,
   PaletteVariant,
@@ -706,7 +708,8 @@ function getTextures(): TextureSet {
     walls,
     floor: buildStoneBrickTex(50, 45, 39, 12, false, false, false),
     ceiling: buildStoneBrickTex(32, 29, 26, 19, false, false, false),
-    cityCobble: darkCobble || buildDetailedTerrainTex('cobble'),
+    // Cities have clean medieval stone cobblestone paving with zero weeds or moss
+    cityCobble: buildDetailedTerrainTex('cobble'),
     plainsGrass: darkGrass || buildDetailedTerrainTex('plains'),
     forestFloor: darkForest || buildDetailedTerrainTex('forest'),
     hillRock: darkRock || buildDetailedTerrainTex('hills'),
@@ -717,7 +720,7 @@ function getTextures(): TextureSet {
     desertSand: buildDetailedTerrainTex('desert'),
     swampMoss: buildDetailedTerrainTex('swamp'),
     volcanicBasalt: buildDetailedTerrainTex('volcanic'),
-    ruinsStone: darkStone || buildDetailedTerrainTex('ruins'),
+    ruinsStone: darkCobble || darkStone || buildDetailedTerrainTex('ruins'),
     templeMarble: buildDetailedTerrainTex('temple'),
     dirtTrail: darkTrail || buildDirtTrailTex(),
     woodFloor: buildWoodFloorTex(),
@@ -1789,7 +1792,7 @@ export class RaycastRenderer {
     if (player.cameraMode !== 'third') {
       return { camX: player.x, camY: player.y, camDist: 0 };
     }
-    const desiredDist = isOverworld ? 1.85 : 1.65;
+    const desiredDist = isOverworld ? 1.7 : 1.58;
     let safeDist = desiredDist;
     for (let d = 0.12; d <= desiredDist; d += 0.06) {
       const tx = player.x - dirX * d;
@@ -1837,7 +1840,10 @@ export class RaycastRenderer {
       flipX = false;
     } else if (player.anim === 'WALK') {
       view = 'side';
-      flipX = (player.moveStrafe ?? 0) < 0;
+      flipX =
+        Math.abs(player.moveStrafe ?? 0) > 0.05
+          ? (player.moveStrafe ?? 0) < 0
+          : player.lastFlipX || false;
     } else if (player.anim === 'TURN_LEFT') {
       view = 'side';
       flipX = true;
@@ -1847,7 +1853,7 @@ export class RaycastRenderer {
     } else if (isAttack) {
       // Attacks face the current heading and alternate combos between left and right!
       view = player.lastFacingView || 'front';
-      flipX = player.attackSide === 'left';
+      flipX = view === 'side' ? (player.lastFlipX || false) : player.attackSide === 'left';
     } else {
       // Retain last movement facing direction when idle so player does not snap backwards
       view = player.lastFacingView || 'front';
@@ -2485,12 +2491,14 @@ export class RaycastRenderer {
             const ph = h + (prevH - h) * t;
             const pd = d + (prevD - d) * t;
 
+            const isCity = biome === 'city' || insideHouse;
+            const terrainScale = isCity ? 1.0 : 0.42;
             const tx = isSteepFace
-              ? (((pxW + pyW) * 0.72 * TEX_SIZE) | 0) & (TEX_SIZE - 1)
-              : ((pxW * TEX_SIZE) | 0) & (TEX_SIZE - 1);
+              ? (Math.floor((pxW + pyW) * 0.72 * TEX_SIZE) & (TEX_SIZE - 1))
+              : (Math.floor(pxW * terrainScale * TEX_SIZE) & (TEX_SIZE - 1));
             const ty = isSteepFace
-              ? ((ph * 1.65 * TEX_SIZE) | 0) & (TEX_SIZE - 1)
-              : ((pyW * TEX_SIZE) | 0) & (TEX_SIZE - 1);
+              ? (Math.floor(ph * 1.65 * TEX_SIZE) & (TEX_SIZE - 1))
+              : (Math.floor(pyW * terrainScale * TEX_SIZE) & (TEX_SIZE - 1));
 
             const texCol = groundTex[ty * TEX_SIZE + tx];
             const fogAmt = Math.min(
@@ -2660,7 +2668,7 @@ export class RaycastRenderer {
         z: player.z + player.jumpZ * 0.45,
         distSq: (player.x - camX) ** 2 + (player.y - camY) ** 2,
         kind: 'player',
-        scale: 0.92,
+        scale: 1.15,
         data: player,
       });
     }
@@ -2677,7 +2685,7 @@ export class RaycastRenderer {
         z: sampleFloorElevation(floor, npc.x, npc.y),
         distSq: d2,
         kind: 'npc',
-        scale: 0.92,
+        scale: npc.appearance?.scale ?? 0.92,
         data: npc,
       });
     }
@@ -2907,6 +2915,7 @@ export class RaycastRenderer {
       } else if (item.kind === 'npc' || item.kind === 'enemy') {
         if (!atlas || !atlas.ready) continue;
         const entity = item.data as {
+          archetype?: EnemyArchetype;
           spriteKind?: NpcSpriteKind;
           palette: PaletteVariant;
           anim: SpriteAnimName;
@@ -2928,7 +2937,7 @@ export class RaycastRenderer {
         const elapsed = entity.animTime ?? entity.animTimer ?? timeSec;
         const spriteKind: NpcSpriteKind = entity.spriteKind || 'warrior';
 
-        let effectiveAnim: SpriteAnimName = entity.anim;
+        let effectiveAnim: SpriteAnimName = isDead ? 'DIE' : entity.anim;
         let flipX = false;
         if (
           !isDead &&
@@ -2956,8 +2965,13 @@ export class RaycastRenderer {
           }
         }
 
+        const customEnemy =
+          item.kind === 'enemy'
+            ? getEnemySpriteDrawSource(entity.archetype, effectiveAnim, elapsed, flipX)
+            : null;
         const { canvas: sheet, frame, flipX: finalFlip } =
-          effectiveAnim === 'WALK_BACK' && !isDead
+          customEnemy ??
+          (effectiveAnim === 'WALK_BACK' && !isDead
             ? getNpcBackSpriteSource(spriteKind, entity.palette, effectiveAnim, elapsed)
             : getSpriteDrawSource(
                 atlas,
@@ -2966,7 +2980,7 @@ export class RaycastRenderer {
                 effectiveAnim,
                 elapsed,
                 flipX
-              );
+              ));
 
         // Corpse scaling fix: prevent defeated enemies from becoming giant up close
         const scaleDist = isDead ? Math.max(1.15, transformY) : transformY;
@@ -3028,33 +3042,33 @@ export class RaycastRenderer {
         const tree = item.data as TreeProp;
         const darkAtlas = getDarkFantasyAtlas();
         const img =
-          tree.kind === 'pine'
-            ? props.pine
-            : tree.kind === 'tall_pine'
-              ? (darkAtlas?.ready ? darkAtlas.props.slenderTree : props.tallPine)
-              : tree.kind === 'snow_pine'
-                ? props.snowPine
-                : tree.kind === 'cypress'
-                  ? (darkAtlas?.ready ? darkAtlas.props.slenderTree : props.cypress)
-                  : tree.kind === 'autumn_oak'
-                    ? (darkAtlas?.ready ? darkAtlas.props.oakTree : props.autumnOak)
-                    : tree.kind === 'gnarled'
-                      ? (darkAtlas?.ready ? darkAtlas.props.deadTree : props.gnarledTree)
-                      : tree.kind === 'palm'
-                        ? props.palm
-                        : (darkAtlas?.ready ? darkAtlas.props.oakTree : props.oak);
+          tree.kind === 'pine' || tree.kind === 'tall_pine'
+            ? (darkAtlas?.ready ? darkAtlas.props.pineTree : tree.kind === 'tall_pine' ? props.tallPine : props.pine)
+            : tree.kind === 'snow_pine'
+              ? (darkAtlas?.ready ? darkAtlas.props.snowPineTree : props.snowPine)
+              : tree.kind === 'cypress'
+                ? (darkAtlas?.ready ? darkAtlas.props.slenderTree : props.cypress)
+                : tree.kind === 'autumn_oak'
+                  ? (darkAtlas?.ready ? darkAtlas.props.oakTree : props.autumnOak)
+                  : tree.kind === 'gnarled'
+                    ? (darkAtlas?.ready ? darkAtlas.props.deadTree : props.gnarledTree)
+                    : tree.kind === 'palm'
+                      ? props.palm
+                      : (darkAtlas?.ready ? darkAtlas.props.oakTree : props.oak);
         const drawH = Math.max(8, spriteH);
         const drawW = Math.max(6, Math.floor((img.width / img.height) * drawH));
         const drawLeft = Math.floor(screenX - drawW / 2);
         const drawTop = floorLine - drawH;
         const drawRight = drawLeft + drawW;
-        if (drawRight < 0 || drawLeft >= RENDER_W) continue;
+        if (drawRight < -10 || drawLeft >= RENDER_W + 10) continue;
 
-        const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.65)));
         const alpha = Math.max(0.4, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
         this.offCtx.globalAlpha = alpha;
+
+        // Solid stationary tree rendering (trees do not shake in the wind)
+        const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.6)));
         const startCol = Math.max(0, drawLeft);
         const endCol = Math.min(RENDER_W - 1, drawRight);
         for (let sx = startCol; sx < endCol; sx++) {
@@ -3087,55 +3101,96 @@ export class RaycastRenderer {
         } else if (wp.kind === 'lamp_post') {
           img = darkAtlas?.ready ? darkAtlas.props.lanternPost : props.lampPost;
         } else if (wp.kind === 'spire_rock') {
+          img = props.spireRock; // Mountain natural rock remains a natural rock crag!
+        } else if (wp.kind === 'ruin_pillar') {
           img = darkAtlas?.ready ? darkAtlas.props.ruinPillar : props.spireRock;
+        } else if (wp.kind === 'ruin_arch') {
+          img = darkAtlas?.ready ? darkAtlas.props.ruinArch : props.spireRock;
+        } else if (wp.kind === 'ruin_broken_arch') {
+          img = darkAtlas?.ready ? darkAtlas.props.ruinBrokenArch : props.spireRock;
         } else if (wp.kind === 'tavern_table') {
           img = darkAtlas?.ready ? darkAtlas.props.crate : props.tavernTable;
         }
 
         const drawH = Math.max(4, spriteH);
         const drawW = Math.max(4, Math.floor((img.width / img.height) * drawH));
-        const sway =
-          wp.kind === 'tall_grass' || wp.kind === 'purple_flowers' || wp.kind === 'yellow_flowers'
-            ? Math.round(Math.sin(timeSec * 2.4 + wp.x * 0.9 + wp.y * 0.7) * Math.min(2, drawW * 0.08))
-            : 0;
-        const drawLeft = Math.floor(screenX - drawW / 2) + sway;
+        const drawLeft = Math.floor(screenX - drawW / 2);
         const drawTop = floorLine - drawH;
         const drawRight = drawLeft + drawW;
-        if (drawRight < 0 || drawLeft >= RENDER_W) continue;
+        if (drawRight < -10 || drawLeft >= RENDER_W + 10) continue;
 
-        const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.65)));
         const alpha = Math.max(0.42, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
         this.offCtx.globalAlpha = alpha;
-        const startCol = Math.max(0, drawLeft);
-        const endCol = Math.min(RENDER_W - 1, drawRight);
-        for (let sx = startCol; sx < endCol; sx++) {
-          if (transformY >= pDepth[checkY * RENDER_W + sx]) continue;
-          const u = (sx - drawLeft) / drawW;
-          const srcX = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
-          this.offCtx.drawImage(img, srcX, 0, 1, img.height, sx, drawTop, 1, drawH);
+
+        const isVegetation =
+          wp.kind === 'tall_grass' ||
+          wp.kind === 'purple_flowers' ||
+          wp.kind === 'yellow_flowers' ||
+          wp.kind === 'bush';
+
+        if (isVegetation) {
+          // Dynamic tip-flexing wind sway for grass, ferns, flowers, and bushes
+          const vFreq = wp.kind === 'tall_grass' ? 4.2 : wp.kind === 'purple_flowers' ? 3.3 : 2.5;
+          const vPhase = timeSec * vFreq + wp.x * 2.2 + wp.y * 1.7;
+          const vMaxSway = (wp.kind === 'tall_grass' ? 3.6 : 2.2) * Math.min(1.4, Math.max(0.5, drawW / 16));
+          const vSlices = 5;
+          const vSliceH = Math.ceil(drawH / vSlices);
+
+          for (let s = 0; s < vSlices; s++) {
+            const normY = s / vSlices;
+            const bend = Math.pow(1 - normY, 1.5);
+            const swayPx = Math.round(Math.sin(vPhase) * vMaxSway * bend);
+            const curTop = drawTop + s * vSliceH;
+            const curH = Math.min(vSliceH, drawH - s * vSliceH);
+            if (curH <= 0) break;
+
+            const curLeft = drawLeft + swayPx;
+            const curRight = curLeft + drawW;
+            const startCol = Math.max(0, curLeft);
+            const endCol = Math.min(RENDER_W - 1, curRight);
+            const srcY = Math.floor((s / vSlices) * img.height);
+            const srcH = Math.max(1, Math.floor((curH / drawH) * img.height));
+            const checkY = Math.max(0, Math.min(RENDER_H - 1, curTop + Math.floor(curH * 0.5)));
+
+            for (let sx = startCol; sx < endCol; sx++) {
+              if (transformY >= pDepth[checkY * RENDER_W + sx]) continue;
+              const u = (sx - curLeft) / drawW;
+              const srcX = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
+              this.offCtx.drawImage(img, srcX, srcY, 1, srcH, sx, curTop, 1, curH);
+            }
+          }
+        } else {
+          // Solid props (stone boulders, pillars, fences, lamp posts, chests)
+          const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.65)));
+          const startCol = Math.max(0, drawLeft);
+          const endCol = Math.min(RENDER_W - 1, drawRight);
+          for (let sx = startCol; sx < endCol; sx++) {
+            if (transformY >= pDepth[checkY * RENDER_W + sx]) continue;
+            const u = (sx - drawLeft) / drawW;
+            const srcX = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
+            this.offCtx.drawImage(img, srcX, 0, 1, img.height, sx, drawTop, 1, drawH);
+          }
         }
         // Warm street lantern glow on lamp posts
-        if (
-          wp.kind === 'lamp_post' &&
-          screenX >= 0 &&
-          screenX < RENDER_W &&
-          transformY < pDepth[checkY * RENDER_W + screenX]
-        ) {
-          const glowAlpha = isNight || weather === 'snow' || weather === 'mist' ? 0.42 : 0.16;
-          const glowR = Math.max(4, Math.floor(drawW * 1.15));
-          const glowY = drawTop + Math.floor(drawH * 0.14);
-          this.offCtx.fillStyle = `rgba(255, 198, 92, ${glowAlpha})`;
-          this.offCtx.beginPath();
-          this.offCtx.arc(screenX, glowY, glowR, 0, Math.PI * 2);
-          this.offCtx.fill();
+        if (wp.kind === 'lamp_post' && screenX >= 0 && screenX < RENDER_W) {
+          const lampCheckY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.65)));
+          if (transformY < pDepth[lampCheckY * RENDER_W + screenX]) {
+            const glowAlpha = isNight || weather === 'snow' || weather === 'mist' ? 0.42 : 0.16;
+            const glowR = Math.max(4, Math.floor(drawW * 1.15));
+            const glowY = drawTop + Math.floor(drawH * 0.14);
+            this.offCtx.fillStyle = `rgba(255, 198, 92, ${glowAlpha})`;
+            this.offCtx.beginPath();
+            this.offCtx.arc(screenX, glowY, glowR, 0, Math.PI * 2);
+            this.offCtx.fill();
+          }
         }
         this.offCtx.restore();
       } else if (item.kind === 'animal') {
         const animal = item.data as WorldAnimal;
         if (animal.dead && transformY < 0.45) continue;
-        const spriteSet = props.animals[animal.kind];
+        const spriteSet = getPixelAnimalSprites(animal.kind) || props.animals[animal.kind];
         const frameIdx = animal.isMoving ? Math.floor(animal.animTime * 6) % 2 : 0;
         const img = animal.dead
           ? spriteSet.dead
@@ -3143,7 +3198,7 @@ export class RaycastRenderer {
             ? spriteSet.f0
             : spriteSet.f1;
         const scaleDist = animal.dead ? Math.max(1.0, transformY) : transformY;
-        const effScale = animal.dead ? item.scale * 0.78 : item.scale;
+        const effScale = animal.dead ? item.scale * 0.65 : item.scale;
         const drawH = Math.max(4, Math.floor(Math.abs(projScale / scaleDist) * effScale));
         const drawW = Math.max(4, Math.floor((img.width / img.height) * drawH));
         const drawLeft = Math.floor(screenX - drawW / 2);
@@ -3151,12 +3206,9 @@ export class RaycastRenderer {
         const drawRight = drawLeft + drawW;
         if (drawRight < 0 || drawLeft >= RENDER_W) continue;
 
-        // Flip horizontal orientation relative to camera view
-        const toPlayerX = camX - animal.x;
-        const toPlayerY = camY - animal.y;
-        const rightCross =
-          Math.cos(animal.angle) * toPlayerY - Math.sin(animal.angle) * toPlayerX;
-        const flipAnimal = rightCross > 0;
+        // Flip horizontal orientation relative to camera screen-right vector
+        const screenRightDot = Math.cos(animal.angle) * (-dirY) + Math.sin(animal.angle) * dirX;
+        const flipAnimal = screenRightDot < 0;
 
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.6)));
         const alpha = Math.max(0.45, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
@@ -3648,7 +3700,7 @@ export class RaycastRenderer {
         z: 0,
         distSq: (player.x - camX) ** 2 + (player.y - camY) ** 2,
         kind: 'player',
-        scale: 0.88,
+        scale: 1.04,
         data: player,
       });
     }
@@ -3783,6 +3835,7 @@ export class RaycastRenderer {
       } else if (item.kind === 'npc' || item.kind === 'enemy') {
         if (!atlas || !atlas.ready) continue;
         const entity = item.data as {
+          archetype?: EnemyArchetype;
           spriteKind?: NpcSpriteKind;
           palette: PaletteVariant;
           anim: SpriteAnimName;
@@ -3804,7 +3857,7 @@ export class RaycastRenderer {
         const elapsed = entity.animTime ?? entity.animTimer ?? timeSec;
         const spriteKind: NpcSpriteKind = entity.spriteKind || 'warrior';
 
-        let effectiveAnim: SpriteAnimName = entity.anim;
+        let effectiveAnim: SpriteAnimName = isDead ? 'DIE' : entity.anim;
         let flipX = false;
         if (
           !isDead &&
@@ -3832,8 +3885,13 @@ export class RaycastRenderer {
           }
         }
 
+        const customEnemy =
+          item.kind === 'enemy'
+            ? getEnemySpriteDrawSource(entity.archetype, effectiveAnim, elapsed, flipX)
+            : null;
         const { canvas: sheet, frame, flipX: finalFlip } =
-          effectiveAnim === 'WALK_BACK' && !isDead
+          customEnemy ??
+          (effectiveAnim === 'WALK_BACK' && !isDead
             ? getNpcBackSpriteSource(spriteKind, entity.palette, effectiveAnim, elapsed)
             : getSpriteDrawSource(
                 atlas,
@@ -3842,7 +3900,7 @@ export class RaycastRenderer {
                 effectiveAnim,
                 elapsed,
                 flipX
-              );
+              ));
 
         // Fix defeated enemy giant scaling: clamp minimum distance & cap corpse scale
         const scaleDist = isDead ? Math.max(1.15, transformY) : transformY;

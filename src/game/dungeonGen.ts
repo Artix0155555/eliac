@@ -216,6 +216,9 @@ interface NpcArchetypeTemplate {
   trainSkill: ComplexNpc['trainSkill'];
   greeting: string;
   rumorPool: string[];
+  isBlacksmith?: boolean;
+  isEnchanter?: boolean;
+  appearance?: ComplexNpc['appearance'];
 }
 
 const CITY_NPC_TEMPLATES: NpcArchetypeTemplate[] = [
@@ -262,17 +265,19 @@ const CITY_NPC_TEMPLATES: NpcArchetypeTemplate[] = [
     ],
   },
   {
-    name: 'Mestre Gorin',
+    name: 'Mestre Gorin, o Ferreiro',
     title: 'Ferreiro e Artesão Veterano',
     faction: 'mercadores_iliac',
     temperament: 'mercenario',
     spriteKind: 'townsfolk_elder',
-    palette: 'gold',
+    palette: 'crimson',
     trainSkill: 'longBlade',
+    isBlacksmith: true,
+    appearance: { hairColor: '#7a7d82', skinTone: '#c98e68', scale: 0.96, role: 'blacksmith' },
     greeting:
-      'Aço bom não enferruja com lágrimas, jovem. Traga Minério de Ferro das montanhas para minha bigorna ou compre placas novas!',
+      'Aço bom não enferruja com lágrimas, jovem. Posso reparar e temperar suas armas e armaduras desgastadas ou vender kits de reparo!',
     rumorPool: [
-      'Os golpes pesados com a tecla [2] quebram fechaduras antigas e derrubam guardas mais rápido.',
+      'Equipamentos temperados na minha bigorna resistem o dobro do tempo ao desgaste das batalhas.',
     ],
   },
   {
@@ -339,10 +344,27 @@ const CITY_NPC_TEMPLATES: NpcArchetypeTemplate[] = [
     spriteKind: 'warrior',
     palette: 'cobalt',
     trainSkill: 'longBlade',
+    appearance: { hairColor: '#2a221d', skinTone: '#e6b89c', scale: 0.98, role: 'guard' },
     greeting:
       'Alto lá, cidadão. Este portão ao norte leva às Catacumbas de Daggerford, e os portões leste e oeste levam às florestas e montanhas.',
     rumorPool: [
       'Se algum guarda nas profundezas ainda tiver razão, tente conversar antes de sacar a espada.',
+    ],
+  },
+  {
+    name: 'Mestre Varis, o Encantador',
+    title: 'Arcanista dos Artefatos de Wayrest',
+    faction: 'circulo_arcano',
+    temperament: 'erudito',
+    spriteKind: 'townsfolk_elder',
+    palette: 'violet',
+    trainSkill: 'destruction',
+    isEnchanter: true,
+    appearance: { hairColor: '#c9d1d9', skinTone: '#d9c0ab', scale: 0.93, role: 'enchanter' },
+    greeting:
+      'As correntes etéreas convergem nesta praça. Traga essências raras das terras selvagens para eu encantar suas armas e armaduras.',
+    rumorPool: [
+      'Um encantamento ígneo ou sagrado transforma lâminas comuns em ruína para mortos-vivos.',
     ],
   },
 ];
@@ -473,11 +495,20 @@ function buildNpcShop(depth: number, includeGear: boolean): GameItem[] {
       power: 60,
       qty: 3,
     },
+    {
+      id: uid('shop_repair_kit'),
+      name: 'Kit de Reparo do Ferreiro',
+      kind: 'consumable',
+      description: 'Restaura 45 pontos de durabilidade de armas e armaduras.',
+      value: 65,
+      power: 45,
+      qty: 2,
+    },
   ];
   if (includeGear) {
-    shopItems.push({ ...pick(LOOT_WEAPONS), id: uid('shop_wpn'), qty: 1 });
-    shopItems.push({ ...pick(LOOT_ARMORS), id: uid('shop_arm'), qty: 1 });
-    shopItems.push({ ...pick(LOOT_HELMETS), id: uid('shop_hlm'), qty: 1 });
+    shopItems.push({ ...pick(LOOT_WEAPONS), id: uid('shop_wpn'), qty: 1, durability: 100, maxDurability: 100 });
+    shopItems.push({ ...pick(LOOT_ARMORS), id: uid('shop_arm'), qty: 1, durability: 100, maxDurability: 100 });
+    shopItems.push({ ...pick(LOOT_HELMETS), id: uid('shop_hlm'), qty: 1, durability: 100, maxDurability: 100 });
     if (depth === 0) {
       shopItems.push({ ...pick(LOOT_AMULETS), id: uid('shop_amu'), qty: 1 });
     }
@@ -905,11 +936,7 @@ export function generateCity(existingQuests: Quest[] = []): {
   const harvestNodes: HarvestNode[] = [];
   const animals: WorldAnimal[] = [];
 
-  // City courtyard oak/cypress trees, street lamp posts, wooden fences, and cozy tavern tables inside buildings
-  trees.push(
-    { id: uid('city_tree_1'), x: 28.4, y: 26.8, kind: 'oak', scale: 1.05 },
-    { id: uid('city_tree_2'), x: 36.6, y: 26.8, kind: 'cypress', scale: 1.05 }
-  );
+  // City street lamp posts, wooden fences, and cozy tavern tables inside buildings (zero city vegetation)
 
   const streetLamps: [number, number][] = [
     [30.5, 29.5],
@@ -1096,9 +1123,9 @@ export function generateCity(existingQuests: Quest[] = []): {
         }
       }
 
-      // Rocks, Boulders & Jagged Mountain Spires ("rochas" & mountain crags)
+      // Rocks, Boulders & Rare Jagged Mountain Spires ("rochas" & mountain crags)
       const rockR = hash2d(x, y, seed + 616);
-      if (biome === 'mountain' && h > 1.8 && rockR > 0.86) {
+      if (biome === 'mountain' && h > 2.05 && rockR > 0.955) {
         worldProps.push({
           id: uid('spire'),
           x: x + 0.5,
@@ -1266,17 +1293,18 @@ export function generateCity(existingQuests: Quest[] = []): {
     });
   }
 
-  // 5. Spawn the exact 9 diverse City NPCs preserved in the new City layout!
+  // 5. Spawn 10 diverse City NPCs preserved in the City layout!
   const npcCoords: { x: number; y: number; wander: boolean }[] = [
     { x: 30.6, y: 33.4, wander: true }, // Marta, a Camponesa
     { x: 33.8, y: 34.2, wander: true }, // Alden, o Lavrador
     { x: 29.4, y: 30.2, wander: true }, // Lady Genevieve
-    { x: 38.5, y: 24.5, wander: false }, // Mestre Gorin (Forja)
+    { x: 38.5, y: 24.5, wander: false }, // Mestre Gorin, o Ferreiro (Forja)
     { x: 23.5, y: 36.5, wander: false }, // Elena (Taverna)
     { x: 34.8, y: 29.8, wander: true }, // Tovin, o Batedor
     { x: 28.5, y: 37.6, wander: false }, // Sacerdotisa Clara (Templo de Stendarr)
     { x: 30.2, y: 34.8, wander: true }, // Velho Bardo Brom
     { x: 32.5, y: 21.4, wander: false }, // Capitão Vane (Portão Norte)
+    { x: 35.8, y: 31.8, wander: false }, // Mestre Varis, o Encantador (Praça Leste)
   ];
 
   const newQuests: Quest[] = [];
@@ -1347,7 +1375,15 @@ export function generateCity(existingQuests: Quest[] = []): {
       trainSkill: tpl.trainSkill,
       trainCost: 40,
       isPriest: idx === 6,
-      shopItems: buildNpcShop(0, idx === 2 || idx === 3 || idx === 4),
+      isBlacksmith: Boolean(tpl.isBlacksmith || idx === 3),
+      isEnchanter: Boolean(tpl.isEnchanter || idx === 9),
+      appearance: tpl.appearance || {
+        hairColor: ['#4a3222', '#1e1b18', '#c29b48', '#8e3b24', '#8b929a'][idx % 5],
+        skinTone: ['#e8c3a5', '#c88c68', '#f0d8c8', '#7d5238'][idx % 4],
+        scale: 0.88 + (idx % 4) * 0.03,
+        role: tpl.title,
+      },
+      shopItems: buildNpcShop(0, idx === 2 || idx === 3 || idx === 4 || idx === 9),
       questId,
       memory: {
         metCount: 0,
