@@ -170,8 +170,9 @@ function trimTransparentBounds(src: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 /**
- * Smart prop cutout using Breadth-First-Search (BFS) flood fill exclusively from the outer borders.
- * Marks `visited` at enqueue time so queue memory can never overflow and leave dark rectangles behind sprites.
+ * Smart prop cutout using Breadth-First-Search (BFS) flood fill from outer borders
+ * combined with Pass 2 pocket clearing to eliminate enclosed dark background holes
+ * (such as lantern bracket loop, branch forks, crevices between boulders, and arch openings).
  */
 function extractSmartProp(
   src: HTMLCanvasElement,
@@ -192,7 +193,7 @@ function extractSmartProp(
 
   const isBackground = (r: number, g: number, b: number) => {
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    return lum < 30 && r < 29 && g < 31 && b < 42;
+    return lum < 32 && r < 30 && g < 32 && b < 44;
   };
 
   const visited = new Uint8Array(sw * sh);
@@ -219,6 +220,7 @@ function extractSmartProp(
     enqueue(sw - 1, y);
   }
 
+  // Pass 1: Outer BFS flood-fill clearing canvas border
   while (qHead < qTail) {
     const idx = queue[qHead++];
     const x = idx % sw;
@@ -231,7 +233,29 @@ function extractSmartProp(
     enqueue(x, y + 1);
   }
 
-  // Defringe edge halo: clean transition pixels right at the edge of transparent areas
+  // Pass 2: Clear enclosed true slate background pockets (e.g. lantern bracket loop)
+  // using strict color signature so dark tree bark and grey stone boulders stay 100% solid
+  for (let i = 0; i < sw * sh; i++) {
+    const p = i * 4;
+    if (d[p + 3] === 0) continue;
+    const r = d[p];
+    const g = d[p + 1];
+    const b = d[p + 2];
+    if (
+      r >= 13 &&
+      r <= 22 &&
+      g >= 16 &&
+      g <= 25 &&
+      b >= 24 &&
+      b <= 33 &&
+      b - r >= 7 &&
+      b - g >= 4
+    ) {
+      d[p + 3] = 0;
+    }
+  }
+
+  // Pass 3: Defringe edge halo: clean transition pixels right at the outer edge
   for (let y = 1; y < sh - 1; y++) {
     for (let x = 1; x < sw - 1; x++) {
       const idx = y * sw + x;
@@ -249,7 +273,14 @@ function extractSmartProp(
         const g = d[p + 1];
         const b = d[p + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (lum < 34 && r < 30 && g < 32 && b < 46) {
+        if (
+          lum < 32 &&
+          r <= 24 &&
+          g <= 26 &&
+          b <= 34 &&
+          b - r >= 5 &&
+          b - g >= 3
+        ) {
           d[p + 3] = 0;
         }
       }
@@ -281,11 +312,11 @@ function extractStandaloneDarkSprite(img: HTMLImageElement, maxTargetH = 340): H
   const isBg = (r: number, g: number, b: number) => {
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     return (
-      (lum < 34 &&
-        Math.abs(r - bgR) <= 16 &&
-        Math.abs(g - bgG) <= 16 &&
-        Math.abs(b - bgB) <= 18) ||
-      (lum < 22 && r < 22 && g < 24 && b < 34)
+      (lum < 38 &&
+        Math.abs(r - bgR) <= 18 &&
+        Math.abs(g - bgG) <= 18 &&
+        Math.abs(b - bgB) <= 22) ||
+      (lum < 26 && r < 28 && g < 30 && b < 40 && b >= r - 2)
     );
   };
 
@@ -313,6 +344,7 @@ function extractStandaloneDarkSprite(img: HTMLImageElement, maxTargetH = 340): H
     enqueue(sw - 1, y);
   }
 
+  // Pass 1: Outer border BFS flood-fill
   while (qHead < qTail) {
     const idx = queue[qHead++];
     const x = idx % sw;
@@ -324,7 +356,25 @@ function extractStandaloneDarkSprite(img: HTMLImageElement, maxTargetH = 340): H
     enqueue(x, y + 1);
   }
 
-  // Clean 1px JPEG dark halo on outer edge only
+  // Pass 2: Clear enclosed background pockets matching sampled background closely
+  for (let i = 0; i < sw * sh; i++) {
+    const p = i * 4;
+    if (d[p + 3] === 0) continue;
+    const r = d[p];
+    const g = d[p + 1];
+    const b = d[p + 2];
+    if (
+      Math.abs(r - bgR) <= 8 &&
+      Math.abs(g - bgG) <= 8 &&
+      Math.abs(b - bgB) <= 10 &&
+      b - r >= 5 &&
+      b - g >= 3
+    ) {
+      d[p + 3] = 0;
+    }
+  }
+
+  // Pass 3: Clean 1px JPEG dark halo on outer edge only
   for (let y = 1; y < sh - 1; y++) {
     for (let x = 1; x < sw - 1; x++) {
       const idx = y * sw + x;
@@ -337,7 +387,12 @@ function extractStandaloneDarkSprite(img: HTMLImageElement, maxTargetH = 340): H
         d[(idx + sw) * 4 + 3] === 0;
       if (!nearClear) continue;
       const lum = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
-      if (lum < 34 && Math.abs(d[p] - bgR) <= 18 && Math.abs(d[p + 2] - bgB) <= 20) {
+      if (
+        lum < 32 &&
+        Math.abs(d[p] - bgR) <= 10 &&
+        Math.abs(d[p + 1] - bgG) <= 10 &&
+        Math.abs(d[p + 2] - bgB) <= 12
+      ) {
         d[p + 3] = 0;
       }
     }
@@ -405,32 +460,32 @@ export async function preloadDarkFantasyAtlas(): Promise<DarkFantasyAtlas> {
       const rockyDirt = extractSeamlessFloorTile(srcCanvas, 428, 226, 172, 172, 64);
       const mossyStone = extractSeamlessFloorTile(srcCanvas, 228, 226, 172, 172, 64);
 
-      // Scenery and props: exact measured atlas coordinates with overflow-proof border flood-fill
-      const oakTree = extractSmartProp(srcCanvas, 18, 410, 260, 380);
-      const slenderTree = extractSmartProp(srcCanvas, 284, 410, 224, 348);
-      const deadTree = extractSmartProp(srcCanvas, 500, 418, 190, 338);
+      // Scenery and props: generous margins to ensure zero border-touch blockage
+      const oakTree = extractSmartProp(srcCanvas, 14, 405, 270, 395);
+      const slenderTree = extractSmartProp(srcCanvas, 280, 405, 230, 355);
+      const deadTree = extractSmartProp(srcCanvas, 490, 410, 205, 350);
 
-      // Obelisk tip accurately starts at y = 32 with zero dark aura
-      const obelisk = extractSmartProp(srcCanvas, 1045, 32, 295, 413);
-      const smallObelisk = extractSmartProp(srcCanvas, 1365, 35, 115, 190);
-      const crystalAltar = extractSmartProp(srcCanvas, 1390, 420, 110, 90);
+      // Grand Obelisk with safe bounds (leaves clean clearance around needle tip with zero cutoff or aura)
+      const obelisk = extractSmartProp(srcCanvas, 1045, 20, 295, 445);
+      const smallObelisk = extractSmartProp(srcCanvas, 1365, 25, 120, 220);
+      const crystalAltar = extractSmartProp(srcCanvas, 1385, 415, 120, 100);
 
-      const ruinArch = extractSmartProp(srcCanvas, 1205, 487, 191, 164);
-      const ruinPillar = extractSmartProp(srcCanvas, 1123, 598, 71, 123);
-      const ruinBrokenArch = extractSmartProp(srcCanvas, 1366, 695, 146, 164);
-      const mossyBoulders = extractSmartProp(srcCanvas, 1076, 785, 156, 90);
+      const ruinArch = extractSmartProp(srcCanvas, 1200, 480, 200, 175);
+      const ruinPillar = extractSmartProp(srcCanvas, 1118, 592, 80, 135);
+      const ruinBrokenArch = extractSmartProp(srcCanvas, 1360, 690, 155, 175);
+      const mossyBoulders = extractSmartProp(srcCanvas, 1070, 780, 165, 100);
 
-      const fallenLog = extractSmartProp(srcCanvas, 22, 890, 246, 105);
-      const stump = extractSmartProp(srcCanvas, 282, 886, 132, 104);
-      const purpleMushroom = extractSmartProp(srcCanvas, 429, 909, 58, 76);
-      const mushroomCluster = extractSmartProp(srcCanvas, 600, 920, 60, 57);
+      const fallenLog = extractSmartProp(srcCanvas, 18, 885, 255, 115);
+      const stump = extractSmartProp(srcCanvas, 278, 880, 140, 112);
+      const purpleMushroom = extractSmartProp(srcCanvas, 425, 905, 65, 82);
+      const mushroomCluster = extractSmartProp(srcCanvas, 595, 915, 70, 65);
 
-      const lanternPost = extractSmartProp(srcCanvas, 855, 859, 112, 155);
-      const banner = extractSmartProp(srcCanvas, 970, 853, 68, 148);
-      const fence = extractSmartProp(srcCanvas, 1064, 906, 135, 88);
-      const cart = extractSmartProp(srcCanvas, 1224, 890, 107, 107);
-      const crate = extractSmartProp(srcCanvas, 1336, 931, 77, 66);
-      const chest = extractSmartProp(srcCanvas, 1432, 909, 80, 80);
+      const lanternPost = extractSmartProp(srcCanvas, 850, 850, 122, 168);
+      const banner = extractSmartProp(srcCanvas, 965, 848, 75, 155);
+      const fence = extractSmartProp(srcCanvas, 1060, 900, 142, 95);
+      const cart = extractSmartProp(srcCanvas, 1220, 885, 115, 115);
+      const crate = extractSmartProp(srcCanvas, 1332, 925, 85, 75);
+      const chest = extractSmartProp(srcCanvas, 1428, 905, 88, 88);
 
       // Render slightly opened lid variant for chest
       const chestOpen = document.createElement('canvas');

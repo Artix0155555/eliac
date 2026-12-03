@@ -8,6 +8,7 @@ import type { SpriteAtlas } from '../game/spriteSheet';
 import type { EnemyArchetype, FactionId, PlayerSkills, PlayerState, Quest } from '../game/types';
 import { SkillIcon } from './SkillIcon';
 import { SpritePreview } from './SpritePreview';
+import { FacePortrait } from './FacePortrait';
 
 interface CharacterSheetModalProps {
   atlas: SpriteAtlas | null;
@@ -114,6 +115,22 @@ export function CharacterSheetModal({
           {tab === 'stats' && (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
               <div className="md:col-span-4 rpg-subpanel rounded-sm p-4 flex flex-col items-center gap-2.5">
+                <div className="flex items-center gap-3 w-full justify-center pb-2 border-b border-[#2d2218]">
+                  <FacePortrait
+                    classId={player.classId}
+                    appearance={player.appearance}
+                    size={48}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-display text-sm font-semibold text-[#f2e7d5] truncate">
+                      {player.name}
+                    </h3>
+                    <p className="text-[11px] text-[#b59767] truncate">
+                      {player.className} · Nv {player.level}
+                    </p>
+                  </div>
+                </div>
+
                 <SpritePreview
                   atlas={atlas}
                   anim={player.anim}

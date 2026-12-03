@@ -654,11 +654,32 @@ export function createInitialPlayer(
   const maxMp = 40 + preset.attributes.intelligence;
   const maxStamina = 70 + Math.round((preset.attributes.endurance + preset.attributes.agility) * 0.5);
 
-  const defaultAppearance: PlayerAppearance = appearance || {
-    hairStyle: 'curto',
-    hairColor: 'castanho',
-    skinTone: 'claro',
-  };
+  const defaultAppearance: PlayerAppearance = appearance
+    ? {
+        ...appearance,
+        portraitId:
+          appearance.portraitId ??
+          (appearance.race === 'dark_elf'
+            ? appearance.gender === 'mulher'
+              ? 104
+              : 102
+            : appearance.race === 'elfo'
+              ? appearance.gender === 'mulher'
+                ? 86
+                : 69
+              : appearance.gender === 'mulher'
+                ? 35
+                : 1),
+      }
+    : {
+        gender: 'homem',
+        race: 'humano',
+        hairStyle: 'curto',
+        hairColor: 'castanho',
+        skinTone: 'claro',
+        eyeColor: 'castanho',
+        portraitId: 1,
+      };
 
   const initEquip = (item: GameItem | null): GameItem | null => {
     if (!item) return null;
@@ -726,13 +747,16 @@ export function createInitialPlayer(
     },
     equippedWeapon: initEquip(preset.startingWeapon)!,
     equippedArmor: initEquip(preset.startingArmor)!,
-    equippedHelmet: initEquip(preset.startingHelmet),
+    equippedHelmet: null,
     equippedAmulet: null,
-    inventory: preset.bonusItems.map((i) => ({
-      ...i,
-      durability: (i.kind === 'weapon' || i.kind === 'armor' || i.kind === 'helmet') ? (i.durability ?? 100) : undefined,
-      maxDurability: (i.kind === 'weapon' || i.kind === 'armor' || i.kind === 'helmet') ? (i.maxDurability ?? 100) : undefined,
-    })),
+    inventory: [
+      ...(preset.startingHelmet ? [initEquip(preset.startingHelmet)!] : []),
+      ...preset.bonusItems.map((i) => ({
+        ...i,
+        durability: (i.kind === 'weapon' || i.kind === 'armor' || i.kind === 'helmet') ? (i.durability ?? 100) : undefined,
+        maxDurability: (i.kind === 'weapon' || i.kind === 'armor' || i.kind === 'helmet') ? (i.maxDurability ?? 100) : undefined,
+      })),
+    ],
   };
 }
 

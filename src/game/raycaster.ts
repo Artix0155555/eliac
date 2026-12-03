@@ -101,7 +101,7 @@ interface PropSprites {
   forge: HTMLCanvasElement;
   animals: Record<
     AnimalKind,
-    { f0: HTMLCanvasElement; f1: HTMLCanvasElement; dead: HTMLCanvasElement }
+    { f0: HTMLCanvasElement; f1: HTMLCanvasElement; fAttack?: HTMLCanvasElement; dead: HTMLCanvasElement }
   >;
 }
 
@@ -709,7 +709,7 @@ function getTextures(): TextureSet {
     floor: buildStoneBrickTex(50, 45, 39, 12, false, false, false),
     ceiling: buildStoneBrickTex(32, 29, 26, 19, false, false, false),
     // Cities have clean medieval stone cobblestone paving with zero weeds or moss
-    cityCobble: buildDetailedTerrainTex('cobble'),
+    cityCobble: darkCobble || buildDetailedTerrainTex('cobble'),
     plainsGrass: darkGrass || buildDetailedTerrainTex('plains'),
     forestFloor: darkForest || buildDetailedTerrainTex('forest'),
     hillRock: darkRock || buildDetailedTerrainTex('hills'),
@@ -2231,21 +2231,80 @@ export class RaycastRenderer {
         }
       }
 
+      // Daggerfall iconic twin moons: large reddish cratered Masser + smaller silver Secunda
       if (isNight && weather !== 'storm') {
-        const moonScreenX = Math.floor((((0.25 - angleOffset + 1.5) % 1) - 0.5) * RENDER_W * 1.4 + RENDER_W / 2);
-        const moonScreenY = Math.floor(horizon - 68);
-        if (moonScreenX > -14 && moonScreenX < RENDER_W + 14 && moonScreenY > 8 && moonScreenY < RENDER_H) {
-          for (let dy = -9; dy <= 9; dy++) {
-            for (let dx = -9; dx <= 9; dx++) {
-              if (dx * dx + dy * dy <= 81) {
-                const pxX = moonScreenX + dx;
-                const pxY = moonScreenY + dy;
+        const masserX = Math.floor((((0.25 - angleOffset + 1.5) % 1) - 0.5) * RENDER_W * 1.4 + RENDER_W / 2);
+        const masserY = Math.floor(horizon - 72);
+        const masserR = 14;
+
+        if (masserX > -masserR - 8 && masserX < RENDER_W + masserR + 8 && masserY > 8 && masserY < RENDER_H) {
+          // Lunar atmospheric halo
+          for (let dy = -masserR - 5; dy <= masserR + 5; dy++) {
+            for (let dx = -masserR - 5; dx <= masserR + 5; dx++) {
+              const d2 = dx * dx + dy * dy;
+              if (d2 <= (masserR + 5) * (masserR + 5) && d2 > masserR * masserR) {
+                const pxX = masserX + dx;
+                const pxY = masserY + dy;
                 if (pxX >= 0 && pxX < RENDER_W && pxY >= 0 && pxY < RENDER_H) {
-                  const shade = 0.78 + (dx / 18) * 0.22 - (dy / 22) * 0.12;
+                  const glowFactor = (1 - (Math.sqrt(d2) - masserR) / 5) * 0.28;
+                  const cur = buf[pxY * RENDER_W + pxX];
+                  const cr = cur & 255;
+                  const cg = (cur >> 8) & 255;
+                  const cb = (cur >> 16) & 255;
                   buf[pxY * RENDER_W + pxX] = packRGBA(
-                    Math.min(255, (238 * shade) | 0),
-                    Math.min(255, (232 * shade) | 0),
-                    Math.min(255, (214 * shade) | 0)
+                    Math.min(255, Math.round(cr + (210 - cr) * glowFactor)),
+                    Math.min(255, Math.round(cg + (130 - cg) * glowFactor)),
+                    Math.min(255, Math.round(cb + (95 - cb) * glowFactor))
+                  );
+                }
+              }
+            }
+          }
+          // Masser disk with craters and 3D spherical shading
+          for (let dy = -masserR; dy <= masserR; dy++) {
+            for (let dx = -masserR; dx <= masserR; dx++) {
+              const d2 = dx * dx + dy * dy;
+              if (d2 <= masserR * masserR) {
+                const pxX = masserX + dx;
+                const pxY = masserY + dy;
+                if (pxX >= 0 && pxX < RENDER_W && pxY >= 0 && pxY < RENDER_H) {
+                  const normDist = Math.sqrt(d2) / masserR;
+                  const sphereLight = Math.max(0.45, 1 - normDist * 0.45 + (dx / masserR) * 0.15 - (dy / masserR) * 0.1);
+                  // Procedural crater mare mottling
+                  const crater =
+                    0.86 +
+                    Math.sin(dx * 0.75 + dy * 0.5) * 0.08 +
+                    Math.cos(dx * 1.3 - dy * 0.9) * 0.06;
+                  const baseR = 198;
+                  const baseG = 118;
+                  const baseB = 84;
+                  buf[pxY * RENDER_W + pxX] = packRGBA(
+                    Math.min(255, Math.round(baseR * sphereLight * crater)),
+                    Math.min(255, Math.round(baseG * sphereLight * crater)),
+                    Math.min(255, Math.round(baseB * sphereLight * crater))
+                  );
+                }
+              }
+            }
+          }
+        }
+
+        // Secondary silver-blue moon Secunda
+        const secundaX = masserX + 28;
+        const secundaY = masserY - 14;
+        const secundaR = 6;
+        if (secundaX > -secundaR && secundaX < RENDER_W + secundaR && secundaY > 8 && secundaY < RENDER_H) {
+          for (let dy = -secundaR; dy <= secundaR; dy++) {
+            for (let dx = -secundaR; dx <= secundaR; dx++) {
+              if (dx * dx + dy * dy <= secundaR * secundaR) {
+                const pxX = secundaX + dx;
+                const pxY = secundaY + dy;
+                if (pxX >= 0 && pxX < RENDER_W && pxY >= 0 && pxY < RENDER_H) {
+                  const light = 0.85 + (dx / secundaR) * 0.2;
+                  buf[pxY * RENDER_W + pxX] = packRGBA(
+                    Math.min(255, Math.round(215 * light)),
+                    Math.min(255, Math.round(225 * light)),
+                    Math.min(255, Math.round(240 * light))
                   );
                 }
               }
@@ -2466,16 +2525,6 @@ export class RaycastRenderer {
           else if (biome === 'hills') groundTex = tex.hillRock;
           else if (biome === 'forest') groundTex = tex.forestFloor;
 
-          // Imperial highway cobbles extending seamlessly across kingdoms
-          if (
-            !insideHouse &&
-            biome !== 'city' &&
-            h >= waterLevel + 0.02 &&
-            (Math.abs(rx - 32.5) < 1.35 || Math.abs(ry - 32.5) < 1.35)
-          ) {
-            groundTex = tex.cityCobble;
-          }
-
           // Directional sunlight normal estimate for crisp hill/mountain ridge relief
           const diagH = sampleFloorElevation(floor, rx + 0.35, ry - 0.35);
           const sunRelief = (h - diagH) * 1.15;
@@ -2491,7 +2540,7 @@ export class RaycastRenderer {
             const ph = h + (prevH - h) * t;
             const pd = d + (prevD - d) * t;
 
-            const isCity = biome === 'city' || insideHouse;
+            const isCity = biome === 'city' || insideHouse || groundTex === tex.cityCobble;
             const terrainScale = isCity ? 1.0 : 0.42;
             const tx = isSteepFace
               ? (Math.floor((pxW + pyW) * 0.72 * TEX_SIZE) & (TEX_SIZE - 1))
@@ -2538,20 +2587,42 @@ export class RaycastRenderer {
       }
 
       // 2C. Blend translucent shimmering water surface over seabed
-      if (!player.diving && waterTopY <= waterBotY && waterTopY < RENDER_H) {
-        const wStart = Math.max(0, waterTopY);
-        const wEnd = Math.min(RENDER_H - 1, Math.max(wStart, waterBotY));
-        for (let py = wStart; py <= wEnd; py++) {
-          if (pDepth[py * RENDER_W + x] < waterDistFirst - 0.1) continue;
-          const base = buf[py * RENDER_W + x];
-          const br = base & 255;
-          const bg = (base >> 8) & 255;
-          const bb = (base >> 16) & 255;
-          const ripple = Math.sin(py * 0.45 + x * 0.14 + timeSec * 4.5) * 14;
-          const r = Math.min(255, Math.max(0, (br * 0.42 + 26 * sky.ambient + ripple * 0.4) | 0));
-          const g = Math.min(255, Math.max(0, (bg * 0.45 + 98 * sky.ambient + ripple * 0.6) | 0));
-          const b = Math.min(255, Math.max(0, (bb * 0.45 + 132 * sky.ambient + ripple) | 0));
-          buf[py * RENDER_W + x] = packRGBA(r, g, b);
+      if (!player.diving && camZ > waterLevel && waterTopY <= waterBotY && waterTopY < RENDER_H) {
+        const horizonY = Math.max(0, horizon + 1);
+        const wStart = Math.max(horizonY, waterTopY);
+        const wEnd = Math.min(RENDER_H - 1, waterBotY);
+        if (wStart <= wEnd) {
+          for (let py = wStart; py <= wEnd; py++) {
+            const currentDepth = pDepth[py * RENDER_W + x];
+            if (currentDepth >= 900) continue; // Never blend water over distant sky or unrendered backdrop
+            const waterDist = ((camZ - waterLevel) * projScale) / Math.max(0.5, py - horizon);
+            if (currentDepth < waterDist - 0.15) continue; // Terrain/wall in front of water
+
+            const base = buf[py * RENDER_W + x];
+            const br = base & 255;
+            const bg = (base >> 8) & 255;
+            const bb = (base >> 16) & 255;
+            const ripple = Math.sin(py * 0.45 + x * 0.14 + timeSec * 4.5) * 12;
+            const fogAmt = Math.min(
+              0.85,
+              Math.pow(Math.min(1, waterDist / maxDrawDist), 1.35) * fogStrength
+            );
+            const invFog = 1 - fogAmt;
+            const r = Math.min(
+              255,
+              Math.max(0, ((br * 0.38 + (22 * sky.ambient + ripple * 0.35)) * invFog + fogR * fogAmt) | 0)
+            );
+            const g = Math.min(
+              255,
+              Math.max(0, ((bg * 0.42 + (88 * sky.ambient + ripple * 0.55)) * invFog + fogG * fogAmt) | 0)
+            );
+            const b = Math.min(
+              255,
+              Math.max(0, ((bb * 0.42 + (125 * sky.ambient + ripple)) * invFog + fogB * fogAmt) | 0)
+            );
+            buf[py * RENDER_W + x] = packRGBA(r, g, b);
+            pDepth[py * RENDER_W + x] = Math.min(currentDepth, waterDist);
+          }
         }
       }
 
@@ -2701,7 +2772,7 @@ export class RaycastRenderer {
         z: sampleFloorElevation(floor, enemy.x, enemy.y),
         distSq: d2,
         kind: 'enemy',
-        scale: enemy.isBoss ? 1.08 : 0.92,
+        scale: enemy.isBoss ? 1.45 : 1.25,
         data: enemy,
       });
     }
@@ -2836,7 +2907,7 @@ export class RaycastRenderer {
         z: sampleFloorElevation(floor, shrine.x, shrine.y),
         distSq: d2,
         kind: 'shrine',
-        scale: 0.75,
+        scale: 1.85,
         data: shrine,
       });
     }
@@ -2996,11 +3067,10 @@ export class RaycastRenderer {
 
         if (drawRight < 0 || drawLeft >= RENDER_W) continue;
 
-        const alpha = Math.max(0.35, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.55)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
-        this.offCtx.globalAlpha = alpha;
+        this.offCtx.globalAlpha = 1.0;
 
         const startCol = Math.max(0, drawLeft);
         const endCol = Math.min(RENDER_W - 1, drawRight);
@@ -3062,10 +3132,9 @@ export class RaycastRenderer {
         const drawRight = drawLeft + drawW;
         if (drawRight < -10 || drawLeft >= RENDER_W + 10) continue;
 
-        const alpha = Math.max(0.4, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
-        this.offCtx.globalAlpha = alpha;
+        this.offCtx.globalAlpha = 1.0;
 
         // Solid stationary tree rendering (trees do not shake in the wind)
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.6)));
@@ -3119,10 +3188,9 @@ export class RaycastRenderer {
         const drawRight = drawLeft + drawW;
         if (drawRight < -10 || drawLeft >= RENDER_W + 10) continue;
 
-        const alpha = Math.max(0.42, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
-        this.offCtx.globalAlpha = alpha;
+        this.offCtx.globalAlpha = 1.0;
 
         const isVegetation =
           wp.kind === 'tall_grass' ||
@@ -3191,12 +3259,18 @@ export class RaycastRenderer {
         const animal = item.data as WorldAnimal;
         if (animal.dead && transformY < 0.45) continue;
         const spriteSet = getPixelAnimalSprites(animal.kind) || props.animals[animal.kind];
+        const isAttacking =
+          !animal.dead &&
+          animal.aggressive &&
+          (animal.attackCooldown > 0.35 || (Math.floor(animal.animTime * 4) % 3 === 1));
         const frameIdx = animal.isMoving ? Math.floor(animal.animTime * 6) % 2 : 0;
         const img = animal.dead
           ? spriteSet.dead
-          : frameIdx === 0
-            ? spriteSet.f0
-            : spriteSet.f1;
+          : isAttacking && spriteSet.fAttack
+            ? spriteSet.fAttack
+            : frameIdx === 0
+              ? spriteSet.f0
+              : spriteSet.f1;
         const scaleDist = animal.dead ? Math.max(1.0, transformY) : transformY;
         const effScale = animal.dead ? item.scale * 0.65 : item.scale;
         const drawH = Math.max(4, Math.floor(Math.abs(projScale / scaleDist) * effScale));
@@ -3211,10 +3285,9 @@ export class RaycastRenderer {
         const flipAnimal = screenRightDot < 0;
 
         const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(drawTop + drawH * 0.6)));
-        const alpha = Math.max(0.45, Math.min(1, 1.15 - transformY / (maxDrawDist + 2)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
-        this.offCtx.globalAlpha = alpha;
+        this.offCtx.globalAlpha = 1.0;
         const startCol = Math.max(0, drawLeft);
         const endCol = Math.min(RENDER_W - 1, drawRight);
         for (let sx = startCol; sx < endCol; sx++) {
@@ -3303,20 +3376,33 @@ export class RaycastRenderer {
       } else if (item.kind === 'shrine') {
         const shrine = item.data as { corrupted: boolean; used: boolean };
         const darkAtlas = getDarkFantasyAtlas();
-        const w = Math.max(10, Math.floor(spriteH * 0.75));
-        const h = Math.max(14, Math.floor(spriteH * 1.35));
-        const left = Math.floor(screenX - w / 2);
-        const top = floorLine - h;
-        const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(top + h * 0.5)));
-        if (
-          screenX >= 0 &&
-          screenX < RENDER_W &&
-          transformY < pDepth[checkY * RENDER_W + screenX]
-        ) {
-          if (darkAtlas?.ready) {
-            const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
-            this.offCtx.drawImage(img, left, top, w, h);
-          } else {
+        const baseH = fullH * 1.85;
+        if (darkAtlas?.ready) {
+          const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
+          const h = Math.max(24, Math.floor(baseH));
+          const w = Math.max(16, Math.floor((img.width / img.height) * h));
+          const left = Math.floor(screenX - w / 2);
+          const top = floorLine - h;
+          const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(top + h * 0.65)));
+          const startCol = Math.max(0, left);
+          const endCol = Math.min(RENDER_W - 1, left + w);
+          for (let sx = startCol; sx < endCol; sx++) {
+            if (transformY >= pDepth[checkY * RENDER_W + sx]) continue;
+            const u = (sx - left) / w;
+            const srcX = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
+            this.offCtx.drawImage(img, srcX, 0, 1, img.height, sx, top, 1, h);
+          }
+        } else {
+          const w = Math.max(16, Math.floor(baseH * 0.65));
+          const h = Math.max(24, Math.floor(baseH));
+          const left = Math.floor(screenX - w / 2);
+          const top = floorLine - h;
+          const checkY = Math.max(0, Math.min(RENDER_H - 1, Math.floor(top + h * 0.5)));
+          if (
+            screenX >= 0 &&
+            screenX < RENDER_W &&
+            transformY < pDepth[checkY * RENDER_W + screenX]
+          ) {
             this.offCtx.fillStyle = '#5c5852';
             this.offCtx.fillRect(left, top, w, h);
             this.offCtx.fillStyle = shrine.corrupted
@@ -3729,7 +3815,7 @@ export class RaycastRenderer {
         z: 0,
         distSq: dx * dx + dy * dy,
         kind: 'enemy',
-        scale: enemy.isBoss ? 1.08 : 0.92,
+        scale: enemy.isBoss ? 1.45 : 1.25,
         data: enemy,
       });
     }
@@ -3757,7 +3843,7 @@ export class RaycastRenderer {
         z: 0,
         distSq: dx * dx + dy * dy,
         kind: 'shrine',
-        scale: 0.72,
+        scale: 1.85,
         data: shrine,
       });
     }
@@ -3916,10 +4002,9 @@ export class RaycastRenderer {
 
         if (drawRight < 0 || drawLeft >= RENDER_W) continue;
 
-        const alpha = Math.max(0.18, Math.min(1, 1.12 - transformY / (lightRange + 1)));
         this.offCtx.save();
         this.offCtx.imageSmoothingEnabled = false;
-        this.offCtx.globalAlpha = alpha;
+        this.offCtx.globalAlpha = 1.0;
 
         const startCol = Math.max(0, drawLeft);
         const endCol = Math.min(RENDER_W - 1, drawRight);
@@ -3983,19 +4068,31 @@ export class RaycastRenderer {
       } else if (item.kind === 'shrine') {
         const shrine = item.data as { corrupted: boolean; used: boolean };
         const darkAtlas = getDarkFantasyAtlas();
-        const w = Math.max(10, Math.floor(spriteH * 0.75));
-        const h = Math.max(14, Math.floor(spriteH * 1.35));
-        const left = Math.floor(screenX - w / 2);
-        const top = floorLine - h;
-        if (
-          screenX >= 0 &&
-          screenX < RENDER_W &&
-          transformY < this.zBuffer[screenX]
-        ) {
-          if (darkAtlas?.ready) {
-            const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
-            this.offCtx.drawImage(img, left, top, w, h);
-          } else {
+        const baseH = fullH * 1.85;
+        if (darkAtlas?.ready) {
+          const img = shrine.corrupted ? darkAtlas.props.smallObelisk : darkAtlas.props.obelisk;
+          const h = Math.max(24, Math.floor(baseH));
+          const w = Math.max(16, Math.floor((img.width / img.height) * h));
+          const left = Math.floor(screenX - w / 2);
+          const top = floorLine - h;
+          const startCol = Math.max(0, left);
+          const endCol = Math.min(RENDER_W - 1, left + w);
+          for (let sx = startCol; sx < endCol; sx++) {
+            if (transformY >= this.zBuffer[sx]) continue;
+            const u = (sx - left) / w;
+            const srcX = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)));
+            this.offCtx.drawImage(img, srcX, 0, 1, img.height, sx, top, 1, h);
+          }
+        } else {
+          const w = Math.max(16, Math.floor(baseH * 0.65));
+          const h = Math.max(24, Math.floor(baseH));
+          const left = Math.floor(screenX - w / 2);
+          const top = floorLine - h;
+          if (
+            screenX >= 0 &&
+            screenX < RENDER_W &&
+            transformY < this.zBuffer[screenX]
+          ) {
             this.offCtx.fillStyle = '#5c5852';
             this.offCtx.fillRect(left, top, w, h);
             this.offCtx.fillStyle = shrine.corrupted

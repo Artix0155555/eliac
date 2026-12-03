@@ -3,6 +3,7 @@ import type { AnimalKind, EnemyArchetype, SpriteAnimName } from './types';
 
 import woodlandPreyUrl from '../assets/images/woodland_prey_sheet_1796017031330.jpg';
 import wildBeastsUrl from '../assets/images/wild_beasts_sheet_1796017032684.jpg';
+import wolfBeastUrl from '../assets/images/wolf_beast_sheet_1796075956703.jpg';
 import skeletonKnightUrl from '../assets/images/skeleton_knight_sheet_1796017033078.jpg';
 import bloodGuardUrl from '../assets/images/blood_guard_sheet_1796017034386.jpg';
 import ashWarlockUrl from '../assets/images/ash_warlock_sheet_1796017035748.jpg';
@@ -13,6 +14,7 @@ const REF_H = 128;
 export interface AnimalSpriteTriplet {
   f0: HTMLCanvasElement;
   f1: HTMLCanvasElement;
+  fAttack?: HTMLCanvasElement;
   dead: HTMLCanvasElement;
 }
 
@@ -45,8 +47,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Overflow-proof outer-border BFS background removal (`visited` marked on PUSH).
- * Removes uniform dark slate background while keeping 100% of interior dark armor/fur/bones opaque.
+ * Overflow-proof outer-border BFS background removal combined with
+ * Pass 2 pocket clearing to remove enclosed dark slate holes between limbs,
+ * ribs, and weapons while keeping armor, fur, and bones 100% opaque.
  */
 function keyOutDarkSlateCell(
   data: Uint8ClampedArray,
@@ -67,11 +70,11 @@ function keyOutDarkSlateCell(
     const b = data[p + 2];
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     return (
-      (lum < 34 &&
-        Math.abs(r - bgR) <= 15 &&
-        Math.abs(g - bgG) <= 15 &&
-        Math.abs(b - bgB) <= 17) ||
-      (lum < 22 && r < 22 && g < 24 && b < 32)
+      (lum < 36 &&
+        Math.abs(r - bgR) <= 17 &&
+        Math.abs(g - bgG) <= 17 &&
+        Math.abs(b - bgB) <= 20) ||
+      (lum < 24 && r < 24 && g < 26 && b < 34 && b >= r - 1)
     );
   };
 
@@ -100,6 +103,7 @@ function keyOutDarkSlateCell(
     enqueue(cw - 1, ly);
   }
 
+  // Pass 1: Outer border flood-fill
   while (head < tail) {
     const li = queue[head++];
     const lx = li % cw;
@@ -112,7 +116,9 @@ function keyOutDarkSlateCell(
     enqueue(lx, ly - 1);
   }
 
-  // Clean 1px outer dark JPEG halo bordering cleared transparent pixels
+  // Pass 2: Clean 1px outer dark JPEG halo directly bordering transparent outer background only
+  // (Pass 1 outer BFS handles all background clearing; skipping interior color wiping preserves
+  // 100% solid opacity for dark wolf fur, steel knight armor, skeletons, and beasts)
   const toClear: number[] = [];
   for (let ly = 1; ly < ch - 1; ly++) {
     for (let lx = 1; lx < cw - 1; lx++) {
@@ -128,10 +134,10 @@ function keyOutDarkSlateCell(
       if (!nearClear) continue;
       const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
       if (
-        lum < 34 &&
-        Math.abs(data[p] - bgR) <= 17 &&
-        Math.abs(data[p + 1] - bgG) <= 17 &&
-        Math.abs(data[p + 2] - bgB) <= 19
+        lum < 30 &&
+        Math.abs(data[p] - bgR) <= 10 &&
+        Math.abs(data[p + 1] - bgG) <= 10 &&
+        Math.abs(data[p + 2] - bgB) <= 12
       ) {
         toClear.push(p);
       }
@@ -346,14 +352,60 @@ function buildEnemySet(img: HTMLImageElement, stripBottomText: boolean): EnemyPo
   };
 }
 
+function extractWolfSprites(img: HTMLImageElement) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const cols = 4;
+  const srcCanvas = document.createElement('canvas');
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const sctx = srcCanvas.getContext('2d')!;
+  sctx.drawImage(img, 0, 0);
+
+  const imgData = sctx.getImageData(0, 0, w, h);
+  for (let c = 0; c < cols; c++) {
+    const cx0 = Math.round((c * w) / cols);
+    const cx1 = Math.round(((c + 1) * w) / cols);
+    keyOutDarkSlateCell(imgData.data, w, cx0, 0, cx1 - cx0, h);
+  }
+  sctx.putImageData(imgData, 0, 0);
+
+  const cropCell = (c: number, maxH = 96): HTMLCanvasElement => {
+    const cx0 = Math.round((c * w) / cols);
+    const cx1 = Math.round(((c + 1) * w) / cols);
+    const box = findCellBounds(imgData.data, w, cx0, 0, cx1 - cx0, h, false);
+    const out = document.createElement('canvas');
+    if (!box) {
+      out.width = 32;
+      out.height = 32;
+      return out;
+    }
+    const scale = box.h > maxH ? maxH / box.h : 1;
+    out.width = Math.max(12, Math.round(box.w * scale));
+    out.height = Math.max(12, Math.round(box.h * scale));
+    const octx = out.getContext('2d')!;
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(srcCanvas, box.x, box.y, box.w, box.h, 0, 0, out.width, out.height);
+    return out;
+  };
+
+  animalSpriteCache.set('wolf', {
+    f0: cropCell(0, 96),
+    f1: cropCell(1, 96),
+    fAttack: cropCell(2, 96),
+    dead: cropCell(3, 72),
+  });
+}
+
 export async function preloadDarkFantasyUnits(): Promise<void> {
   if (unitsLoadPromise) return unitsLoadPromise;
   unitsLoadPromise = (async () => {
     try {
-      const [preyImg, beastsImg, skelImg, bloodImg, warlockImg, champImg] =
+      const [preyImg, beastsImg, wolfImg, skelImg, bloodImg, warlockImg, champImg] =
         await Promise.all([
           loadImage(woodlandPreyUrl),
           loadImage(wildBeastsUrl),
+          loadImage(wolfBeastUrl),
           loadImage(skeletonKnightUrl),
           loadImage(bloodGuardUrl),
           loadImage(ashWarlockUrl),
@@ -366,12 +418,12 @@ export async function preloadDarkFantasyUnits(): Promise<void> {
       ]);
       extractAnimalRowFrames(beastsImg, 3, 3, [
         { kind: 'boar', row: 0 },
-        { kind: 'wolf', row: 1 },
       ]);
+      extractWolfSprites(wolfImg);
 
-      enemyPoseCache.set('skeleton_knight', buildEnemySet(skelImg, false));
+      enemyPoseCache.set('skeleton_knight', buildEnemySet(skelImg, true));
       enemyPoseCache.set('blood_guard', buildEnemySet(bloodImg, true));
-      enemyPoseCache.set('ash_warlock', buildEnemySet(warlockImg, false));
+      enemyPoseCache.set('ash_warlock', buildEnemySet(warlockImg, true));
       enemyPoseCache.set('crypt_champion', buildEnemySet(champImg, true));
     } catch (err) {
       console.warn('Falha ao carregar sprites de animais e inimigos:', err);

@@ -8,8 +8,10 @@ import type {
   PlayerState,
   SpriteAnimName,
   WeaponKind,
+  PlayerAppearance,
 } from './types';
 import type { SpriteFrame } from './spriteSheet';
+import { getOrCreateHeroPoseSet } from './heroSprite';
 
 import knightSheetUrl from '../assets/images/knight_player_sheet_1795477279710.jpg';
 import nightbladeSheetUrl from '../assets/images/nightblade_sprite_sheet_1795476773482.jpg';
@@ -29,6 +31,7 @@ export interface PlayerSpriteConfig {
   armorStyle: ArmorStyle;
   blocking: boolean;
   sneaking: boolean;
+  appearance?: PlayerAppearance;
 }
 
 export function inferWeaponKind(item: GameItem | null | undefined): WeaponKind {
@@ -75,6 +78,7 @@ export function buildPlayerSpriteConfig(player: PlayerState): PlayerSpriteConfig
     armorStyle: inferArmorStyle(player.equippedArmor, player.classId),
     blocking: player.blocking,
     sneaking: player.sneaking,
+    appearance: player.appearance,
   };
 }
 
@@ -925,6 +929,12 @@ export function getPlayerSpriteDrawSource(
   view: PlayerViewDir,
   flipX = false
 ): { canvas: HTMLCanvasElement; frame: SpriteFrame; flipX: boolean } {
+  // If player appearance is provided and character is unhelmeted (or wearing circlet), render the custom hero pixel art!
+  if (config.appearance && (!config.helmetStyle || config.helmetStyle === 'arcane_circlet')) {
+    const heroPoseSet = getOrCreateHeroPoseSet(config.appearance, config.classId, config.helmetStyle);
+    return selectPoseFromSet(heroPoseSet, animName, elapsedSeconds, view, flipX, config);
+  }
+
   const poseSet = classPoseCache.get(config.classId);
   if (poseSet) {
     return selectPoseFromSet(poseSet, animName, elapsedSeconds, view, flipX, config);

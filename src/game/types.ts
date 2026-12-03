@@ -158,10 +158,46 @@ export interface ItemEnchantment {
   bonus: number;
 }
 
+export type PlayerGender = 'homem' | 'mulher';
+export type PlayerRace = 'humano' | 'elfo' | 'dark_elf';
+export type HairStyle = 'curto' | 'longo' | 'tranca' | 'rapado' | 'moicano';
+export type HairColor =
+  | 'castanho'
+  | 'preto'
+  | 'loiro'
+  | 'ruivo'
+  | 'grisalho'
+  | 'prateado'
+  | 'azul';
+export type SkinTone =
+  | 'claro'
+  | 'bronzeado'
+  | 'palido'
+  | 'escuro'
+  | 'elfico'
+  | 'dark_elf';
+export type EyeColor = 'castanho' | 'azul' | 'verde' | 'dourado' | 'carmesim';
+
 export interface PlayerAppearance {
-  hairStyle: 'curto' | 'longo' | 'tranca' | 'rapado';
-  hairColor: 'castanho' | 'preto' | 'loiro' | 'ruivo' | 'grisalho';
-  skinTone: 'claro' | 'bronzeado' | 'palido' | 'escuro';
+  gender?: PlayerGender;
+  race?: PlayerRace;
+  hairStyle: HairStyle;
+  hairColor: HairColor;
+  skinTone: SkinTone;
+  eyeColor?: EyeColor;
+  portraitId?: number;
+}
+
+export interface SavedHeroAccount {
+  id: string;
+  name: string;
+  classId: CharacterClassId;
+  className: string;
+  level: number;
+  gold: number;
+  appearance: PlayerAppearance;
+  createdAt: number;
+  lastPlayedAt: number;
 }
 
 export type FactionId =

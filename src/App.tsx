@@ -2963,7 +2963,7 @@ export default function App() {
               <FacePortrait
                 classId={hudPlayer.classId}
                 appearance={hudPlayer.appearance}
-                helmetStyle={inferHelmetStyle(hudPlayer.equippedHelmet)}
+                helmetStyle={null}
                 size={48}
               />
               <span className="absolute -bottom-1.5 -right-1.5 min-w-[22px] h-[18px] px-1 rounded-full bg-[#17120d] border border-[#c5954b] text-[10px] font-mono-tabular font-bold text-[#f2e7d5] flex items-center justify-center shadow">
