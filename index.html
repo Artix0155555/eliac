@@ -3,18 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Crônicas de Iliac — RPG de Masmorra Procedural</title>
-    <meta name="description" content="RPG de exploração de masmorras procedurais em primeira pessoa no estilo Daggerfall, com combate tático, magia e NPCs complexos." />
-    <meta property="og:title" content="Crônicas de Iliac — RPG de Masmorra Procedural" />
-    <meta property="og:description" content="Explore masmorras procedurais em 2.5D, enfrente guardiões e negocie com NPCs complexos." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <title>The Legend Of Celestia</title>
+    <meta name="description" content="The Legend Of Celestia v1.3.0 — RPG de exploração em primeira e terceira pessoa." />
+    <meta property="og:title" content="The Legend Of Celestia" />
+    <meta property="og:description" content="The Legend Of Celestia v1.3.0 — RPG de exploração em primeira e terceira pessoa." />
+    <meta name="claude:viewport-fit-sides" content="cover" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+    <style>
+      :root { color-scheme: dark; --bg: #0e0c0a; --fg: #e6dccb; }
+      html, body { height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+    </style>
   </head>
-  <body class="bg-[#0e0c0a] text-[#e6dccb] antialiased selection:bg-[#d4a359]/30 selection:text-[#f5ebd8]">
+  <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.ts"></script>
+    <div id="versao-jogo" style="position:fixed;top:4px;right:6px;z-index:2147483647;pointer-events:none;font:9px/1.2 monospace;letter-spacing:.5px;color:rgba(255,255,255,.4);text-shadow:0 1px 2px rgba(0,0,0,.55);user-select:none;">v1.3.0</div>
   </body>
 </html>
