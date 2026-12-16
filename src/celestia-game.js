@@ -8249,20 +8249,141 @@ var Ue = o(((e2) => {
   e2.Fragment = n2, e2.jsx = r2, e2.jsxs = r2;
 })), B = o(((e2, t2) => {
   t2.exports = Ue();
-}))(), We = 560, V = 310, Ge = { daggerford: `#e8b968`, wayrest: `#7cb5ec`, wrothgar: `#d8e3ed`, alikr: `#f0b85c`, glenumbra: `#7bc48a`, dragontail: `#e27268` };
+}))(), We = 720, V = 450, Ge = { daggerford: `#e8b968`, wayrest: `#7cb5ec`, wrothgar: `#d8e3ed`, alikr: `#f0b85c`, glenumbra: `#7bc48a`, dragontail: `#e27268` };
 function Ke({ floor: e2, player: t2, revealedSecrets: n2, discoveredLocations: r2 = [], quests: i2 = [], worldSeed: a2 = 77421, onFastTravel: o2, onClose: s2 }) {
-  let c2 = (0, C.useRef)(null), [l2, u2] = (0, C.useState)(1.35), [d2, f2] = (0, C.useState)({ x: t2.x, y: t2.y }), [p2, m2] = (0, C.useState)(null);
+  let hasGroundCastle = Boolean(e2.depth === 0 && e2.castleZones && e2.castleZones.length > 0);
+  let nearCastle = Boolean(hasGroundCastle && t2.x >= 5 && t2.x <= 59 && t2.y >= 0 && t2.y <= 18);
+  let [viewMode, setViewMode] = (0, C.useState)(e2.depth > 0 ? `floorplan` : `world`);
+  let c2 = (0, C.useRef)(null), [l2, u2] = (0, C.useState)(e2.depth > 0 ? 1.0 : 1.15), [d2, f2] = (0, C.useState)(() => e2.depth > 0 ? { x: (e2.originX ?? 0) + e2.width / 2, y: (e2.originY ?? 0) + e2.height / 2 } : { x: t2.x, y: t2.y }), [p2, m2] = (0, C.useState)(null);
+  let fpBounds = e2.depth > 0 ? { minX: e2.originX ?? 0, minY: e2.originY ?? 0, spanW: Math.max(16, e2.width), spanH: Math.max(16, e2.height) } : { minX: 5, minY: 0, spanW: 54, spanH: 18 };
+  let fpBaseScale = Math.min((We - 56) / fpBounds.spanW, (V - 56) / fpBounds.spanH);
   return (0, C.useEffect)(() => {
     let e3 = c2.current;
     if (!e3) return;
     let o3 = e3.getContext(`2d`);
     if (!o3) return;
+    if (viewMode === `floorplan`) {
+      let pxPerTile = fpBaseScale / Math.max(0.35, l2);
+      let ox = fpBounds.minX, oy = fpBounds.minY, mw = fpBounds.spanW, mh = fpBounds.spanH;
+      let toX = (wx) => We / 2 + (wx - d2.x) * pxPerTile;
+      let toY = (wy) => V / 2 + (wy - d2.y) * pxPerTile;
+      let grad = o3.createLinearGradient(0, 0, 0, V);
+      grad.addColorStop(0, `#1d1813`), grad.addColorStop(0.5, `#181410`), grad.addColorStop(1, `#120e0b`);
+      o3.fillStyle = grad, o3.fillRect(0, 0, We, V);
+      o3.strokeStyle = `rgba(212, 163, 89, 0.06)`, o3.lineWidth = 1;
+      for (let gx = 32; gx < We; gx += 32) o3.beginPath(), o3.moveTo(gx, 0), o3.lineTo(gx, V), o3.stroke();
+      for (let gy = 32; gy < V; gy += 32) o3.beginPath(), o3.moveTo(0, gy), o3.lineTo(We, gy), o3.stroke();
+      o3.strokeStyle = `rgba(197, 149, 75, 0.35)`, o3.lineWidth = 2, o3.strokeRect(10, 10, We - 20, V - 20);
+      o3.strokeStyle = `rgba(197, 149, 75, 0.16)`, o3.lineWidth = 1, o3.strokeRect(15, 15, We - 30, V - 30);
+      let zoneColors = { lawn: `#324b2c`, courtyard: `#5e5547`, hall: `#746756`, dock: `#5b4832`, water: `#255d7d` };
+      if (e2.depth === 0 && e2.castleZones) {
+        for (let z of e2.castleZones) {
+          let zx0 = toX(z.x0), zy0 = toY(z.y0), zw = (z.x1 - z.x0) * pxPerTile, zh = (z.y1 - z.y0) * pxPerTile;
+          o3.fillStyle = zoneColors[z.ground] || `#4a4135`;
+          o3.fillRect(zx0, zy0, zw, zh);
+          o3.strokeStyle = `rgba(27, 25, 29, 0.45)`, o3.lineWidth = 1, o3.strokeRect(zx0, zy0, zw, zh);
+        }
+      }
+      let flMap = e2.floorKindMap;
+      let floorColors = { 0: `#3d352d`, 1: `#4a4238`, 2: `#235c3b`, 3: `#7a2628`, 4: `#2c497e`, 5: `#987c32`, 6: `#63482d`, 7: `#6a665f`, 8: `#27658a`, 9: `#564d43` };
+      let wallColors = { 20: `#5b94c2`, 21: `#8b2c2d`, 22: `#2a6b42`, 23: `#324d8a`, 24: `#b38e32`, 25: `#68452a`, 26: `#4c6b50`, 27: `#914829`, 28: `#9e8338`, 29: `#3c4874`, 30: `#8b8478`, 31: `#6e675d` };
+      for (let ty = oy; ty < oy + mh; ty++) for (let tx = ox; tx < ox + mw; tx++) {
+        let tile = vi(e2, tx, ty), exp = e2.depth === 0 ? true : Si(e2, tx, ty);
+        let sx = toX(tx), sy = toY(ty), sz = pxPerTile;
+        if (sx + sz < 12 || sx > We - 12 || sy + sz < 12 || sy > V - 12) continue;
+        if (tile === 0) {
+          if (e2.depth > 0) {
+            let fk = flMap ? flMap[(ty - oy) * e2.width + (tx - ox)] : 0;
+            o3.fillStyle = exp ? (floorColors[fk] || `#3d352d`) : (e2.isCastle ? `rgba(54, 47, 40, 0.34)` : `rgba(28, 24, 20, 0.2)`);
+            o3.fillRect(sx, sy, sz + 0.35, sz + 0.35);
+            if (exp && fk === 8) {
+              o3.strokeStyle = `rgba(148, 224, 248, 0.35)`, o3.lineWidth = 1;
+              o3.beginPath(), o3.moveTo(sx + sz * 0.2, sy + sz * 0.5), o3.lineTo(sx + sz * 0.8, sy + sz * 0.5), o3.stroke();
+            }
+          } else {
+            let bio = xi(e2, tx, ty);
+            if (bio === `water`) o3.fillStyle = `#255d7d`, o3.fillRect(sx, sy, sz + 0.35, sz + 0.35);
+          }
+        } else if (tile === 4 || tile === 5) {
+          o3.fillStyle = exp ? (tile === 5 ? `#d4a359` : `#9a6d3c`) : `rgba(120, 92, 56, 0.35)`;
+          o3.fillRect(sx + sz * 0.12, sy + sz * 0.12, sz * 0.76, sz * 0.76);
+          o3.strokeStyle = `#1b191d`, o3.lineWidth = 1, o3.strokeRect(sx + sz * 0.12, sy + sz * 0.12, sz * 0.76, sz * 0.76);
+        } else if (tile === 7 || tile === 8) {
+          o3.fillStyle = tile === 7 ? `#d4a359` : `#6ec27c`;
+          o3.fillRect(sx + 0.5, sy + 0.5, sz - 1, sz - 1);
+          o3.strokeStyle = `#1b191d`, o3.lineWidth = 1.2, o3.strokeRect(sx + 0.5, sy + 0.5, sz - 1, sz - 1);
+          if (sz >= 8) {
+            o3.fillStyle = `#14100c`, o3.font = `bold ${Math.max(8, Math.floor(sz * 0.78))}px monospace`, o3.textAlign = `center`, o3.textBaseline = `middle`;
+            o3.fillText(tile === 7 ? `▼` : `▲`, sx + sz * 0.5, sy + sz * 0.54);
+          }
+        } else if (tile === 6) {
+          o3.fillStyle = exp ? `#c48a3a` : (e2.isCastle ? `rgba(88, 79, 68, 0.45)` : `rgba(38, 32, 26, 0.25)`);
+          o3.fillRect(sx, sy, sz + 0.25, sz + 0.25);
+        } else {
+          o3.fillStyle = exp ? (wallColors[tile] || `#5a5146`) : (e2.isCastle ? `rgba(88, 79, 68, 0.42)` : `rgba(42, 36, 30, 0.22)`);
+          o3.fillRect(sx, sy, sz + 0.25, sz + 0.25);
+          if (exp) o3.strokeStyle = `#1b191d`, o3.lineWidth = 0.8, o3.strokeRect(sx, sy, sz, sz);
+        }
+      }
+      if (e2.depth === 0 && e2.castleStructures) {
+        for (let st of e2.castleStructures) {
+          if (st.kind === `cylinder` || st.kind === `cone` || st.kind === `dome`) {
+            let cx = toX(st.x), cy = toY(st.y), rad = (st.r || 1.2) * pxPerTile;
+            o3.fillStyle = st.kind === `dome` ? `rgba(116, 178, 198, 0.36)` : `rgba(128, 120, 108, 0.35)`;
+            o3.strokeStyle = `#1b191d`, o3.lineWidth = 1.2;
+            o3.beginPath(), o3.arc(cx, cy, rad, 0, Math.PI * 2), o3.fill(), o3.stroke();
+          } else if (st.kind === `staircase_3d`) {
+            let sx0 = toX(st.x0), sy0 = toY(st.y0), sw = (st.x1 - st.x0) * pxPerTile, sh = (st.y1 - st.y0) * pxPerTile;
+            o3.fillStyle = `rgba(212, 163, 89, 0.35)`, o3.strokeStyle = `#d4a359`, o3.lineWidth = 1;
+            o3.fillRect(sx0, sy0, sw, sh), o3.strokeRect(sx0, sy0, sw, sh);
+          }
+        }
+      }
+      if (e2.rooms) {
+        o3.font = `600 ${pxPerTile >= 12 ? 10 : 9}px Cinzel, Georgia, serif`, o3.textAlign = `center`, o3.textBaseline = `middle`;
+        for (let rm of e2.rooms) {
+          if (!rm.label) continue;
+          if (e2.depth === 0 && (rm.y > 16 || rm.x < 5 || rm.x > 59)) continue;
+          let rx = toX(rm.cx + 0.5), ry = toY(rm.cy + 0.5);
+          if (rx < 28 || rx > We - 28 || ry < 24 || ry > V - 24) continue;
+          let lbl = rm.label;
+          o3.fillStyle = `rgba(10, 8, 6, 0.85)`, o3.fillText(lbl, rx + 1, ry + 1);
+          o3.fillStyle = `#efe0c2`, o3.fillText(lbl, rx, ry);
+        }
+      }
+      for (let s of n2) {
+        let sx = toX(s.x), sy = toY(s.y);
+        sx < 16 || sx > We - 16 || sy < 16 || sy > V - 16 || (o3.fillStyle = `#f0cf6e`, o3.beginPath(), o3.arc(sx, sy, 3.5, 0, Math.PI * 2), o3.fill());
+      }
+      for (let npc of (e2.npcs || [])) {
+        if (npc.dead) continue;
+        let nx = Math.floor(npc.x), ny = Math.floor(npc.y);
+        if (e2.depth === 0 && (nx < 5 || nx > 59 || ny > 17)) continue;
+        if (e2.depth > 0 && !Si(e2, nx, ny)) continue;
+        let sx = toX(npc.x), sy = toY(npc.y);
+        o3.fillStyle = npc.hostile ? `#d9534f` : `#6ec27c`, o3.strokeStyle = `#14100c`, o3.lineWidth = 1;
+        o3.beginPath(), o3.arc(sx, sy, 3.2, 0, Math.PI * 2), o3.fill(), o3.stroke();
+      }
+      for (let en of (e2.enemies || [])) {
+        if (en.state === `DEAD`) continue;
+        let ex = Math.floor(en.x), ey = Math.floor(en.y);
+        if (e2.depth === 0 && (ex < 5 || ex > 59 || ey > 17)) continue;
+        if (e2.depth > 0 && !Si(e2, ex, ey)) continue;
+        let sx = toX(en.x), sy = toY(en.y);
+        o3.fillStyle = `#c43e33`, o3.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+      }
+      let px = toX(t2.x), py = toY(t2.y);
+      px >= 12 && px <= We - 12 && py >= 12 && py <= V - 12 && (o3.save(), o3.translate(px, py), o3.rotate(t2.angle), o3.fillStyle = `#ffffff`, o3.strokeStyle = `#0e0b08`, o3.lineWidth = 1.6, o3.beginPath(), o3.moveTo(8, 0), o3.lineTo(-5, -5), o3.lineTo(-2.5, 0), o3.lineTo(-5, 5), o3.closePath(), o3.fill(), o3.stroke(), o3.restore());
+      o3.font = `bold 11px Cinzel, Georgia, serif`, o3.textAlign = `left`, o3.textBaseline = `alphabetic`, o3.fillStyle = `rgba(10, 8, 6, 0.85)`, o3.fillText(e2.depth > 0 ? e2.name.toUpperCase() : `CASTELO DE HOGWARTS · NÍVEL 2: TÉRREO E PÁTIOS`, 23, 31), o3.fillStyle = `#e8b968`, o3.fillText(e2.depth > 0 ? e2.name.toUpperCase() : `CASTELO DE HOGWARTS · NÍVEL 2: TÉRREO E PÁTIOS`, 22, 30);
+      return;
+    }
     let s3 = o3.createImageData(We, V), u3 = s3.data, f3 = We / 2, m3 = V / 2;
     for (let e4 = 0; e4 < V; e4 += 2) {
       let t3 = d2.y + (e4 - m3) * l2;
       for (let n3 = 0; n3 < We; n3 += 2) {
         let r3 = d2.x + (n3 - f3) * l2, i3 = 34, o4 = 48, s4 = 30;
-        if (r3 >= 10 && r3 <= 54 && t3 >= 10 && t3 <= 54) i3 = 68, o4 = 56, s4 = 42;
+        if (r3 >= 10 && r3 <= 54 && t3 >= 15 && t3 <= 50) i3 = 68, o4 = 56, s4 = 42;
+        else if (r3 >= 6 && r3 <= 58 && t3 >= 1 && t3 <= 15) i3 = 96, o4 = 88, s4 = 80;
         else {
           let e5 = Ve(a2, r3, t3), { biome: n4, h: c4 } = He(a2, r3, t3, e5);
           if (n4 === `water`) i3 = 26, o4 = 68, s4 = 98;
@@ -8290,7 +8411,7 @@ function Ke({ floor: e2, player: t2, revealedSecrets: n2, discoveredLocations: r
     for (let e4 = 64; e4 < We; e4 += 64) o3.beginPath(), o3.moveTo(e4, 0), o3.lineTo(e4, V), o3.stroke();
     for (let e4 = 64; e4 < V; e4 += 64) o3.beginPath(), o3.moveTo(0, e4), o3.lineTo(We, e4), o3.stroke();
     let h2 = (e4) => f3 + (e4 - d2.x) / l2, g2 = (e4) => m3 + (e4 - d2.y) / l2, _2 = {};
-    for (let e4 = 28; e4 < 290; e4 += 36) for (let t3 = 40; t3 < 520; t3 += 48) {
+    for (let e4 = 28; e4 < V - 20; e4 += 36) for (let t3 = 40; t3 < We - 40; t3 += 48) {
       let n3 = Ve(a2, d2.x + (t3 - f3) * l2, d2.y + (e4 - m3) * l2);
       _2[n3] || (_2[n3] = { sumX: 0, sumY: 0, count: 0 }), _2[n3].sumX += t3, _2[n3].sumY += e4, _2[n3].count += 1;
     }
@@ -8307,22 +8428,44 @@ function Ke({ floor: e2, player: t2, revealedSecrets: n2, discoveredLocations: r
     for (let e4 of i2) {
       if (e4.status !== `active` || e4.targetX === void 0 || e4.targetY === void 0) continue;
       let t3 = h2(e4.targetX), n3 = g2(e4.targetY);
-      t3 < 6 || t3 > 554 || n3 < 6 || n3 > 304 || (o3.strokeStyle = `#ffdf7a`, o3.lineWidth = 1.5, o3.beginPath(), o3.arc(t3, n3, 7, 0, Math.PI * 2), o3.stroke());
+      t3 < 6 || t3 > We - 6 || n3 < 6 || n3 > V - 6 || (o3.strokeStyle = `#ffdf7a`, o3.lineWidth = 1.5, o3.beginPath(), o3.arc(t3, n3, 7, 0, Math.PI * 2), o3.stroke());
     }
     for (let e4 of r2) {
       let t3 = h2(e4.x), n3 = g2(e4.y);
-      if (t3 < -10 || t3 > 570 || n3 < -10 || n3 > 320) continue;
+      if (t3 < -10 || t3 > We + 10 || n3 < -10 || n3 > V + 10) continue;
       let r3 = p2?.id === e4.id;
       o3.save(), o3.translate(t3, n3), e4.kind === `city` ? (o3.fillStyle = `#e8b968`, o3.strokeStyle = `#120e0b`, o3.lineWidth = 1.5, o3.fillRect(-5, -5, 10, 10), o3.strokeRect(-5, -5, 10, 10)) : e4.kind === `temple` ? (o3.fillStyle = `#fbf5ea`, o3.strokeStyle = `#120e0b`, o3.lineWidth = 1.5, o3.beginPath(), o3.moveTo(0, -6), o3.lineTo(6, 0), o3.lineTo(0, 6), o3.lineTo(-6, 0), o3.closePath(), o3.fill(), o3.stroke()) : e4.kind === `ruins` ? (o3.fillStyle = `#a89a84`, o3.strokeStyle = `#120e0b`, o3.lineWidth = 1.5, o3.beginPath(), o3.moveTo(0, -6), o3.lineTo(5.5, 4.5), o3.lineTo(-5.5, 4.5), o3.closePath(), o3.fill(), o3.stroke()) : (o3.fillStyle = `#d9534f`, o3.strokeStyle = `#120e0b`, o3.lineWidth = 1.5, o3.beginPath(), o3.arc(0, 0, 5, 0, Math.PI * 2), o3.fill(), o3.stroke()), r3 && (o3.strokeStyle = `#fbf5ea`, o3.lineWidth = 1.5, o3.beginPath(), o3.arc(0, 0, 9, 0, Math.PI * 2), o3.stroke()), o3.font = `10px Lora, Georgia, serif`, o3.textAlign = `center`, o3.fillStyle = `rgba(0, 0, 0, 0.85)`, o3.fillText(e4.name, 1, -8), o3.fillStyle = `#f2e7d5`, o3.fillText(e4.name, 0, -9), o3.restore();
     }
     let v2 = h2(t2.x), y2 = g2(t2.y);
     v2 >= 0 && v2 <= We && y2 >= 0 && y2 <= V && (o3.save(), o3.translate(v2, y2), o3.rotate(t2.angle), o3.fillStyle = `#ffffff`, o3.strokeStyle = `#0e0b08`, o3.lineWidth = 1.6, o3.beginPath(), o3.moveTo(8, 0), o3.lineTo(-5, -5), o3.lineTo(-2.5, 0), o3.lineTo(-5, 5), o3.closePath(), o3.fill(), o3.stroke(), o3.restore());
-  }, [d2, r2, t2.angle, t2.x, t2.y, i2, n2, p2, a2, l2]), (0, B.jsx)(`div`, { className: `fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3 sm:p-4`, children: (0, B.jsxs)(`div`, { className: `rpg-panel rounded-md max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#34291f] bg-[#14100d]`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-2.5 min-w-0`, children: [(0, B.jsx)(N, { className: `w-5 h-5 text-[#d4a359] shrink-0` }), (0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsx)(`h2`, { className: `font-display text-base sm:text-lg font-semibold text-[#f2e7d5] truncate`, children: `Mapa do Mundo \xB7 Ba\xEDa de Iliac` }), (0, B.jsxs)(`p`, { className: `text-[11px] text-[#8f806b] font-mono-tabular truncate`, children: [Le[t2.kingdomId ?? `daggerford`].name, ` \xB7 Posi\xE7\xE3o (`, Math.floor(t2.x), `,`, ` `, Math.floor(t2.y), `)`, e2.depth > 0 ? ` \xB7 Subsolo: ${e2.name}` : ``] })] })] }), (0, B.jsx)(`button`, { type: `button`, onClick: s2, className: `rpg-btn p-2 rounded-sm cursor-pointer shrink-0`, "aria-label": `Fechar mapa do mundo`, children: (0, B.jsx)(Me, { className: `w-4 h-4` }) })] }), (0, B.jsxs)(`div`, { className: `p-4 flex flex-col gap-3 bg-[#0d0b09] overflow-y-auto`, children: [(0, B.jsxs)(`div`, { className: `flex flex-wrap items-center justify-between gap-2 text-xs`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-1.5`, children: [(0, B.jsxs)(`button`, { type: `button`, onClick: () => u2((e3) => Math.max(0.55, Number((e3 * 0.65).toFixed(2)))), className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, title: `Aproximar mapa`, children: [(0, B.jsx)(Pe, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Aproximar` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => u2((e3) => Math.min(3.5, Number((e3 * 1.45).toFixed(2)))), className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, title: `Afastar mapa`, children: [(0, B.jsx)(Fe, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Afastar` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
-    f2({ x: t2.x, y: t2.y }), m2(null);
-  }, className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, children: [(0, B.jsx)(ue, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Centralizar` })] })] }), p2 && o2 && (0, B.jsxs)(`div`, { className: `flex items-center gap-2 bg-[#16120e] border border-[#c5954b]/60 rounded-sm px-2.5 py-1`, children: [(0, B.jsx)(`span`, { className: `text-[#f2e7d5] font-medium`, children: p2.name }), (0, B.jsx)(`button`, { type: `button`, disabled: e2.depth > 0, onClick: () => o2(p2), className: `rpg-btn-primary px-2 py-0.5 text-[11px] rounded-xs cursor-pointer disabled:opacity-40`, children: `Viajar` })] })] }), (0, B.jsx)(`div`, { className: `relative rounded-sm border-2 border-[#4d3d2c] bg-[#0a0806] overflow-hidden shadow-inner`, children: (0, B.jsx)(`canvas`, { ref: c2, width: We, height: V, onClick: (e3) => {
+  }, [d2, r2, t2.angle, t2.x, t2.y, i2, n2, p2, a2, l2, viewMode, e2]), (0, B.jsx)(`div`, { className: `map-modal-backdrop`, onClick: (e3) => {
+    e3.target === e3.currentTarget && s2();
+  }, children: (0, B.jsxs)(`div`, { className: `rpg-panel map-modal-panel`, children: [(0, B.jsxs)(`div`, { className: `map-modal-header`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-2.5 min-w-0`, children: [(0, B.jsx)(N, { className: `w-5 h-5 text-[#d4a359] shrink-0` }), (0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsx)(`h2`, { className: `font-display text-base sm:text-lg font-semibold text-[#f2e7d5] truncate`, children: viewMode === `floorplan` ? (e2.depth > 0 ? `Planta Arquitet\xF4nica \xB7 ${e2.name}` : `Planta do Castelo de Hogwarts \xB7 T\xE9rreo e P\xE1tios`) : `Mapa do Mundo \xB7 Ba\xEDa de Iliac` }), (0, B.jsxs)(`p`, { className: `text-[11px] text-[#8f806b] font-mono-tabular truncate`, children: [Le[t2.kingdomId ?? `daggerford`].name, ` \xB7 Posi\xE7\xE3o (`, Math.floor(t2.x), `,`, ` `, Math.floor(t2.y), `)`, e2.depth > 0 ? ` \xB7 ${e2.isCastle ? `N\xEDvel ${e2.castleLevel || e2.depth}` : `Subsolo`}: ${e2.name}` : nearCastle ? ` \xB7 Castelo de Hogwarts (N\xEDvel 2)` : ``] })] })] }), (0, B.jsx)(`button`, { type: `button`, onClick: s2, className: `rpg-btn p-2 rounded-sm cursor-pointer shrink-0`, "aria-label": `Fechar mapa do mundo`, children: (0, B.jsx)(Me, { className: `w-4 h-4` }) })] }), (0, B.jsxs)(`div`, { className: `map-modal-body`, children: [(0, B.jsxs)(`div`, { className: `map-modal-left`, children: [(0, B.jsxs)(`div`, { className: `shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs`, children: [(0, B.jsxs)(`div`, { className: `flex flex-wrap items-center gap-1.5`, children: [(0, B.jsxs)(`button`, { type: `button`, onClick: () => u2((e3) => Math.max(0.45, Number((e3 * 0.65).toFixed(2)))), className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, title: `Aproximar mapa`, children: [(0, B.jsx)(Pe, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Aproximar` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => u2((e3) => Math.min(3.5, Number((e3 * 1.45).toFixed(2)))), className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, title: `Afastar mapa`, children: [(0, B.jsx)(Fe, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Afastar` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
+    if (viewMode === `floorplan`) {
+      f2({ x: fpBounds.minX + fpBounds.spanW / 2, y: fpBounds.minY + fpBounds.spanH / 2 }), u2(1.0);
+    } else {
+      f2({ x: t2.x, y: t2.y });
+    }
+    m2(null);
+  }, className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer`, children: [(0, B.jsx)(ue, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: `Centralizar` })] }), (e2.depth > 0 || hasGroundCastle) && (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
+    let next = viewMode === `floorplan` ? `world` : `floorplan`;
+    setViewMode(next);
+    if (next === `floorplan`) {
+      f2({ x: fpBounds.minX + fpBounds.spanW / 2, y: fpBounds.minY + fpBounds.spanH / 2 }), u2(1.0);
+    } else {
+      f2({ x: t2.x, y: t2.y }), u2(1.15);
+    }
+    m2(null);
+  }, className: `rpg-btn px-2.5 py-1 rounded-sm flex items-center gap-1 cursor-pointer border-[#c5954b]/70 text-[#f2e7d5]`, children: [(0, B.jsx)(N, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { children: viewMode === `floorplan` ? `Mapa do Mundo` : `Planta do Castelo` })] })] }), p2 && o2 && (0, B.jsxs)(`div`, { className: `flex items-center gap-2 bg-[#16120e] border border-[#c5954b]/60 rounded-sm px-2.5 py-1`, children: [(0, B.jsx)(`span`, { className: `text-[#f2e7d5] font-medium`, children: p2.name }), (0, B.jsx)(`button`, { type: `button`, disabled: e2.depth > 0, onClick: () => o2(p2), className: `rpg-btn-primary px-2 py-0.5 text-[11px] rounded-xs cursor-pointer disabled:opacity-40`, children: `Viajar` })] })] }), (0, B.jsx)(`div`, { className: `map-modal-canvas-wrap`, children: (0, B.jsx)(`canvas`, { ref: c2, width: We, height: V, onClick: (e3) => {
     let t3 = c2.current;
     if (!t3) return;
-    let n3 = t3.getBoundingClientRect(), i3 = (e3.clientX - n3.left) / n3.width * We, a3 = (e3.clientY - n3.top) / n3.height * V, o3 = We / 2, s3 = V / 2, u3 = null, p3 = 16;
+    let n3 = t3.getBoundingClientRect(), i3 = (e3.clientX - n3.left) / n3.width * We, a3 = (e3.clientY - n3.top) / n3.height * V, o3 = We / 2, s3 = V / 2;
+    if (viewMode === `floorplan`) {
+      let pxPerTile = fpBaseScale / Math.max(0.35, l2);
+      f2({ x: d2.x + (i3 - o3) / pxPerTile, y: d2.y + (a3 - s3) / pxPerTile });
+      return;
+    }
+    let u3 = null, p3 = 16;
     for (let e4 of r2) {
       let t4 = o3 + (e4.x - d2.x) / l2, n4 = s3 + (e4.y - d2.y) / l2, r3 = Math.hypot(i3 - t4, a3 - n4);
       r3 < p3 && (p3 = r3, u3 = e4);
@@ -8332,9 +8475,9 @@ function Ke({ floor: e2, player: t2, revealedSecrets: n2, discoveredLocations: r
       let e4 = d2.x + (i3 - o3) * l2, t4 = d2.y + (a3 - s3) * l2;
       f2({ x: e4, y: t4 });
     }
-  }, className: `w-full h-auto block cursor-crosshair`, title: `Clique para mover o foco do mapa ou selecionar um local descoberto` }) }), (0, B.jsxs)(`div`, { className: `flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[#a5967f]`, children: [(0, B.jsx)(`span`, { className: `text-[#fbf5ea]`, children: `Seta Branca: Voc\xEA` }), (0, B.jsx)(`span`, { className: `text-[#e8b968]`, children: `Quadrado: Cidade` }), (0, B.jsx)(`span`, { className: `text-[#fbf5ea]`, children: `Losango: Templo` }), (0, B.jsx)(`span`, { className: `text-[#b5a792]`, children: `Tri\xE2ngulo: Ru\xEDnas` }), (0, B.jsx)(`span`, { className: `text-[#d9534f]`, children: `C\xEDrculo: Masmorra` }), (0, B.jsx)(`span`, { className: `text-[#ffdf7a]`, children: `Anel: Miss\xE3o Ativa` })] }), r2.length > 0 && o2 && (0, B.jsxs)(`div`, { className: `w-full border-t border-[#2b2219] pt-3`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between mb-2`, children: [(0, B.jsxs)(`span`, { className: `font-display text-xs text-[#b59767] flex items-center gap-1.5`, children: [(0, B.jsx)(M, { className: `w-3.5 h-3.5 text-[#d4a359]` }), `Viagem R\xE1pida (Locais Descobertos: `, r2.length, `)`] }), e2.depth > 0 && (0, B.jsx)(`span`, { className: `text-[11px] text-[#e07b72]`, children: `Saia da masmorra para viajar pelo mapa` })] }), (0, B.jsx)(`div`, { className: `grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-36 overflow-y-auto pr-1`, children: r2.map((t3) => {
+  }, className: `map-modal-canvas`, title: `Clique para mover o foco do mapa ou selecionar um local descoberto` }) }), (0, B.jsxs)(`div`, { className: `shrink-0 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[#a5967f]`, children: viewMode === `floorplan` ? [(0, B.jsx)(`span`, { className: `text-[#fbf5ea]`, children: `Seta Branca: Voc\xEA` }, `p`), (0, B.jsx)(`span`, { className: `text-[#d4a359]`, children: `\u25BC Escada Desce` }, `sd`), (0, B.jsx)(`span`, { className: `text-[#6ec27c]`, children: `\u25B2 Escada Sobe` }, `su`), (0, B.jsx)(`span`, { className: `text-[#9a6d3c]`, children: `Portas` }, `dr`), (0, B.jsx)(`span`, { className: `text-[#5ca3d6]`, children: `\xC1gua / Lago` }, `wt`), (0, B.jsx)(`span`, { className: `text-[#6ec27c]`, children: `Ponto Verde: Personagem` }, `np`)] : [(0, B.jsx)(`span`, { className: `text-[#fbf5ea]`, children: `Seta Branca: Voc\xEA` }, `wp`), (0, B.jsx)(`span`, { className: `text-[#e8b968]`, children: `Quadrado: Cidade` }, `wc`), (0, B.jsx)(`span`, { className: `text-[#fbf5ea]`, children: `Losango: Templo` }, `wt`), (0, B.jsx)(`span`, { className: `text-[#b5a792]`, children: `Tri\xE2ngulo: Ru\xEDnas` }, `wr`), (0, B.jsx)(`span`, { className: `text-[#d9534f]`, children: `C\xEDrculo: Masmorra` }, `wd`), (0, B.jsx)(`span`, { className: `text-[#ffe082]`, children: `Anel: Miss\xE3o Ativa` }, `wq`)] })] }), r2.length > 0 && o2 && (0, B.jsxs)(`div`, { className: `map-modal-sidebar`, children: [(0, B.jsxs)(`div`, { className: `shrink-0 flex items-center justify-between mb-2`, children: [(0, B.jsxs)(`span`, { className: `font-display text-xs text-[#b59767] flex items-center gap-1.5`, children: [(0, B.jsx)(M, { className: `w-3.5 h-3.5 text-[#d4a359]` }), `Viagem R\xE1pida (`, r2.length, `)`] }), e2.depth > 0 && (0, B.jsx)(`span`, { className: `text-[11px] text-[#e07b72]`, children: `Saia do castelo/masmorra` })] }), (0, B.jsx)(`div`, { className: `map-modal-list`, children: r2.map((t3) => {
     let n3 = Le[t3.kingdomId]?.name || `Ba\xEDa de Iliac`, r3 = t3.kind === `city` ? `Cidade` : t3.kind === `temple` ? `Templo` : t3.kind === `ruins` ? `Ru\xEDnas` : `Masmorra`;
-    return (0, B.jsxs)(`div`, { className: `rpg-subpanel p-2 rounded-sm flex items-center justify-between gap-2`, children: [(0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsx)(`div`, { className: `text-xs font-medium text-[#f2e7d5] truncate`, children: t3.name }), (0, B.jsxs)(`div`, { className: `text-[10px] text-[#8f806b] truncate`, children: [r3, ` \xB7 `, n3] })] }), (0, B.jsx)(`button`, { type: `button`, disabled: e2.depth > 0, onClick: () => o2(t3), className: `rpg-btn px-2 py-1 text-[11px] rounded-sm shrink-0 cursor-pointer disabled:opacity-40`, children: `Viajar` })] }, t3.id);
+    return (0, B.jsxs)(`div`, { className: `rpg-subpanel p-2 rounded-sm flex items-center justify-between gap-2 shrink-0`, children: [(0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsx)(`div`, { className: `text-xs font-medium text-[#f2e7d5] truncate`, children: t3.name }), (0, B.jsxs)(`div`, { className: `text-[10px] text-[#8f806b] truncate`, children: [r3, ` \xB7 `, n3] })] }), (0, B.jsx)(`button`, { type: `button`, disabled: e2.depth > 0, onClick: () => o2(t3), className: `rpg-btn px-2 py-1 text-[11px] rounded-sm shrink-0 cursor-pointer disabled:opacity-40`, children: `Viajar` })] }, t3.id);
   }) })] })] })] }) });
 }
 var qe = [{ archetype: `skeleton_knight`, name: `Guardi\xE3o Esqueleto`, title: `Sentinela das Criptas Ancestrais`, category: `Mortos-Vivos`, spriteKind: `warrior`, palette: `bone`, danger: `Comum`, lore: `Antigos guerreiros sepultados nos sal\xF5es subterr\xE2neos de Iliac, reanimados por profana\xE7\xE3o arcana. Seus ossos secos mant\xEAm a postura marcial da vida terrena, empunhando espadas de ferro corro\xEDdas.`, weaknesses: [{ element: `Sagrado`, desc: `+50% dano contra ossadas \xEDmpias` }, { element: `Esmagamento (Machados)`, desc: `Golpes pesados fraturam o escudo e estilha\xE7am a armadura` }, { element: `Fogo`, desc: `Queima o miasma que mant\xE9m os ossos articulados` }], resistances: [{ element: `Perfura\xE7\xE3o (Flechas)`, desc: `Flechas passam facilmente entre as costelas sem causar dano pleno` }, { element: `Sangramento / Veneno`, desc: `Totalmente imune por n\xE3o possuir carne nem sangue` }], rewards: [{ item: `Moedas de Ouro`, desc: `Moedas antigas do Imp\xE9rio` }, { item: `Min\xE9rio de Ferro`, desc: `Res\xEDduos de a\xE7o temperado` }, { item: `Ess\xEAncia da Morte`, desc: `Utilizada em encantamentos arcanos` }], baseXp: 35, baseGold: 22 }, { archetype: `blood_guard`, name: `Salteador das Cinzas`, title: `Guerreiro Fan\xE1tico do Culto Rubro`, category: `Mercen\xE1rios & Bandidos`, spriteKind: `warrior`, palette: `crimson`, danger: `Perigoso`, lore: `Mercen\xE1rios desalmados que juraram lealdade \xE0s ordens sombrias das montanhas. Usam mantos escarlates e atacam em investidas brutais com l\xE2minas forjadas em sangue.`, weaknesses: [{ element: `Ataque Furtivo`, desc: `Vulner\xE1veis a golpes pelas costas com adagas e arco longo` }, { element: `Gelo`, desc: `Reduz a velocidade de ataque e diminui o vigor dos seus golpes` }, { element: `Contra-golpe de Escudo`, desc: `Aparar no momento exato desequilibra suas investidas` }], resistances: [{ element: `Fogo`, desc: `Mantos tratados resistem a queimaduras leves` }], rewards: [{ item: `Cota de Malha / Placas`, desc: `Pe\xE7as de armadura com boa prote\xE7\xE3o` }, { item: `Po\xE7\xF5es de Vitalidade`, desc: `Frascos mantidos nos cintos para combate` }, { item: `Ouro dos Saques`, desc: `Gemas e moedas roubadas dos viajantes` }], baseXp: 45, baseGold: 38 }, { archetype: `ash_warlock`, name: `Ac\xF3lito das Cinzas`, title: `Feiticeiro das Artes Ocultas`, category: `Cultistas das Cinzas`, spriteKind: `townsfolk_elder`, palette: `violet`, danger: `Perigoso`, lore: `Eruditos renegados que abandonaram os templos para pactuar com esp\xEDritos necrom\xE2nticos. Lan\xE7am orbes de fogo e proj\xE9teis sombrios \xE0 dist\xE2ncia enquanto evitam o combate corpo a corpo.`, weaknesses: [{ element: `Combate Pr\xF3ximo`, desc: `Defesa f\xEDsica baix\xEDssima quando encurralados por l\xE2minas` }, { element: `Sagrado`, desc: `Dispersa as correntes necrom\xE2nticas de seus feiti\xE7os` }, { element: `Arco e Flecha`, desc: `Pode ser abatido \xE0 dist\xE2ncia antes de conjurar orbes` }], resistances: [{ element: `Dano Sombrio / Magicka`, desc: `Absorve parte do dano m\xE1gico elemental` }], rewards: [{ item: `Elixires de Magicka`, desc: `Restauram grandes reservas de mana` }, { item: `Ess\xEAncia Arcana`, desc: `Ess\xEAncia pura para encantar cajados e diademas` }, { item: `Gemas Polidas`, desc: `Gemas de safira e ametista de alto valor` }], baseXp: 55, baseGold: 45 }, { archetype: `crypt_champion`, name: `Lorde da Cripta`, title: `Comandante Sepulcral dos Abismos`, category: `Campe\xF5es das Trevas`, spriteKind: `warrior`, palette: `gold`, danger: `Chefe`, lore: `Antigo general senhor da guerra que dominava o reino antes da queda da dinastia. Desperto em sua c\xE2mara mortu\xE1ria, sua presen\xE7a gelada congela o ar e seu machado pode partir escudos em dois.`, weaknesses: [{ element: `Luz Sagrada & Fogo Concentrado`, desc: `Causa dano massivo cont\xEDnuo e quebra sua aura` }, { element: `Esquiva e Dist\xE2ncia`, desc: `Seus golpes t\xEAm longo alcance por\xE9m recupera\xE7\xE3o lenta` }], resistances: [{ element: `Dano F\xEDsico Leve`, desc: `Armadura pesada de placas anula golpes fracos` }, { element: `Veneno e Gelo`, desc: `Totalmente imune a congelamento e toxinas` }], rewards: [{ item: `L\xE2minas Raras de Iliac`, desc: `Armas \xFAnicas de alto poder ofensivo` }, { item: `Elmo Real Dourado`, desc: `Pe\xE7a de vestimenta nobre com alta defesa` }, { item: `Ba\xFA do Tesouro do Lorde`, desc: `Grandes sacos de moedas e joias lend\xE1rias` }], baseXp: 180, baseGold: 160 }], Je = { knight: [{ id: `knight_charge`, slotIndex: 0, slotKey: `4`, name: `Investida Real`, shortName: `Investida`, description: `Avan\xE7a rapidamente contra o alvo e desfere um golpe pesado de vanguarda.`, resource: `stamina`, cost: 20, icon: `charge`, colorClass: `text-[#e8b968]`, vfxKind: `heavy_slash`, behavior: `dash_strike` }, { id: `knight_vow`, slotIndex: 2, slotKey: `7`, name: `Voto da Vig\xEDlia`, shortName: `Voto`, description: `Restaura Vida e revigora o Vigor com a disciplina dos cavaleiros.`, resource: `mp`, cost: 18, icon: `holy_vow`, colorClass: `text-[#f0cf6e]`, vfxKind: `holy`, behavior: `heal_stamina` }, { id: `knight_aegis`, slotIndex: 3, slotKey: `8`, name: `\xC9gide Radiante`, shortName: `\xC9gide`, description: `Onda defensiva em \xE1rea que repele inimigos ao redor e fortalece sua guarda.`, resource: `stamina`, cost: 24, icon: `aegis`, colorClass: `text-[#78dcff]`, vfxKind: `shockwave`, behavior: `aoe_wave` }], battlemage: [{ id: `bm_fire`, slotIndex: 0, slotKey: `4`, name: `Chama Arcana`, shortName: `Chama`, description: `Lan\xE7a um proj\xE9til flamejante de Destrui\xE7\xE3o de alto impacto.`, resource: `mp`, cost: 18, icon: `fire`, colorClass: `text-[#f28b30]`, vfxKind: `fire_burst`, behavior: `projectile_fire` }, { id: `bm_frost`, slotIndex: 1, slotKey: `6`, name: `Lan\xE7a G\xE9lida`, shortName: `Gelo`, description: `Dispara estilha\xE7o glacial veloz que retarda o contra-ataque inimigo.`, resource: `mp`, cost: 20, icon: `frost`, colorClass: `text-[#78dcff]`, vfxKind: `frost_burst`, behavior: `projectile_frost` }, { id: `bm_runic`, slotIndex: 2, slotKey: `7`, name: `Raio Celestial`, shortName: `Raio`, description: `Consome toda a Magicka para lan\xE7ar um raio no inimigo mais pr\xF3ximo. Quanto mais Magicka, mais forte o dano.`, resource: `mp`, cost: 10, icon: `arcane_shield`, colorClass: `text-[#f0cf6e]`, vfxKind: `lightning_strike`, behavior: `lightning_nearest` }, { id: `bm_storm`, slotIndex: 3, slotKey: `8`, name: `Tempestade Arcana`, shortName: `Tormenta`, description: `Detona energia elemental em grande \xE1rea ao redor do conjurador.`, resource: `mp`, cost: 28, icon: `storm`, colorClass: `text-[#ff9c42]`, vfxKind: `fire_burst`, behavior: `aoe_arcane` }], ranger: [{ id: `rng_pierce`, slotIndex: 0, slotKey: `4`, name: `Flecha Perfurante`, shortName: `Perfurante`, description: `Dispara uma flecha de alta velocidade com dano aumentado de Arqueirismo.`, resource: `stamina`, cost: 16, icon: `pierce_arrow`, colorClass: `text-[#87c29b]`, vfxKind: `slash`, behavior: `projectile_arrow` }, { id: `rng_volley`, slotIndex: 1, slotKey: `6`, name: `Rajada de Flechas`, shortName: `Rajada`, description: `Dispara tr\xEAs flechas em leque para cobrir corredores e grupos.`, resource: `stamina`, cost: 24, icon: `arrow_volley`, colorClass: `text-[#a8e079]`, vfxKind: `slash`, behavior: `arrow_fan` }, { id: `rng_herbs`, slotIndex: 2, slotKey: `7`, name: `Ervas da Floresta`, shortName: `Ervas`, description: `Infus\xE3o natural que cura ferimentos e recupera f\xF4lego nas trilhas.`, resource: `mp`, cost: 16, icon: `forest_herbs`, colorClass: `text-[#6ec27c]`, vfxKind: `holy`, behavior: `nature_heal` }, { id: `rng_trap`, slotIndex: 3, slotKey: `8`, name: `Armadilha de Espinhos`, shortName: `Espinhos`, description: `Detona estrepes e espinhos ao redor, ferindo e empurrando perseguidores.`, resource: `stamina`, cost: 22, icon: `thorn_trap`, colorClass: `text-[#e8a33a]`, vfxKind: `shockwave`, behavior: `thorn_burst` }] };
@@ -10040,7 +10183,48 @@ function Kr({ atlas: e2, npc: t2, player: n2, quests: r2, onClose: i2, onUpdateP
     a2((n3) => ({ ...n3, gold: n3.gold - t2.trainCost, skills: { ...n3.skills, [e3]: Math.min(99, n3.skills[e3] + 4) } })), t2.trainCost += 25, _2(`CHEER`), h2(`Excelente postura! Seu dom\xEDnio em ${tt[e3]} evoluiu visivelmente.`), y2(`${tt[e3]} +4`), l2(`Treinou ${tt[e3]} (+4) com ${t2.name}.`, `quest`), b2((e4) => e4 + 1);
   }, disabled: n2.gold < t2.trainCost, className: `rpg-btn-primary px-4 py-2 text-xs rounded-sm cursor-pointer disabled:opacity-40`, children: `Treinar Agora` })] })] })] })] })] }) });
 }
+function getItemIconSrc(e2) {
+  if (!e2) return null;
+  let t2 = (e2.name || ``).toLowerCase(), n2 = e2.id || ``;
+  if (e2.kind === `weapon`) {
+    let r2 = $t(e2);
+    if (r2 === `bow`) return `./assets/icons/bow.png`;
+    if (r2 === `axe`) return `./assets/icons/axe_battle.png`;
+    if (r2 === `dagger`) return `./assets/icons/dagger.png`;
+    if (r2 === `staff`) return n2 === `w_sapphire_staff` || t2.includes(`safira`) ? `./assets/icons/staff_arch.png` : `./assets/icons/staff_magic.png`;
+    return t2.includes(`prata`) || t2.includes(`montante`) || t2.includes(`temperada do reino`) || t2.includes(`da\xE9drico`) || t2.includes(`daedrico`) || t2.includes(`l\xE2mina`) ? `./assets/icons/sword_long.png` : `./assets/icons/sword_broad.png`;
+  }
+  if (e2.kind === `armor`) {
+    let r2 = en(e2, `knight`);
+    if (r2 === `robe`) return `./assets/icons/robe_mage.png`;
+    if (r2 === `plate` || r2 === `brigandine`) return `./assets/icons/chestplate.png`;
+    return null;
+  }
+  if (e2.kind === `helmet`) {
+    let r2 = tn(e2);
+    if (r2 === `hood`) return `./assets/icons/hood_wizard.png`;
+    if (r2 === `knight_helm` || r2 === `iron_helm` || r2 === `royal_helm`) return `./assets/icons/helm_knight.png`;
+    return null;
+  }
+  if (e2.kind === `amulet`) return t2.includes(`vig\xEDlia`) || t2.includes(`vigilia`) || t2.includes(`drag\xE3o`) ? `./assets/icons/amulet_dragon.png` : `./assets/icons/pendant_star.png`;
+  if (e2.kind === `potion_hp`) return t2.includes(`l\xEDrio`) || t2.includes(`lirio`) || t2.includes(`solar`) ? `./assets/icons/elixir_wisdom.png` : `./assets/icons/potion_hp.png`;
+  if (e2.kind === `potion_mp`) return `./assets/icons/potion_mp.png`;
+  if (e2.kind === `potion_breath`) return `./assets/icons/elixir_stamina.png`;
+  if (e2.kind === `lockpick`) return `./assets/icons/key_iron.png`;
+  if (e2.kind === `repair_kit` || e2.kind === `consumable`) return `./assets/icons/hammer_war.png`;
+  if (e2.kind === `relic`) return `./assets/icons/relic.png`;
+  if (e2.kind === `reagent`) {
+    if (t2.includes(`p\xE9rola`) || t2.includes(`perola`) || t2.includes(`azul`)) return `./assets/icons/crystal_blue.png`;
+    if (t2.includes(`luar`) || t2.includes(`ess\xEAncia`) || t2.includes(`essencia`) || t2.includes(`arcana`)) return `./assets/icons/gem_purple.png`;
+  }
+  return null;
+}
+function AqwCroppedIcon({ src: e2, alt: t2, sizeClass: n2 }) {
+  return (0, B.jsx)(`div`, { className: `aqw-icon-crop ${n2}`, children: (0, B.jsx)(`img`, { src: e2, alt: t2, className: `aqw-icon-crop-img`, draggable: false }) });
+}
 function qr({ item: e2 }) {
+  let t2 = getItemIconSrc(e2);
+  if (t2) return (0, B.jsx)(AqwCroppedIcon, { src: t2, alt: e2.name || `Item`, sizeClass: `aqw-art-sm` });
   switch (e2.kind) {
     case `weapon`:
       return (0, B.jsx)(we, { className: `w-4 h-4 text-[#e8b968]` });
@@ -10064,32 +10248,153 @@ function qr({ item: e2 }) {
       return (0, B.jsx)(M, { className: `w-4 h-4 text-[#87c29b]` });
   }
 }
+var AqwCheckIcon = T(`check`, [[`path`, { d: `M20 6 9 17l-5-5`, key: `1gmf2c` }]]), AqwHelpIcon = T(`help-circle`, [[`circle`, { cx: `12`, cy: `12`, r: `10`, key: `1mglay` }], [`path`, { d: `M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3`, key: `1u773s` }], [`path`, { d: `M12 17h.01`, key: `p32p05` }]]);
+function getItemTier(e2) {
+  if (!e2) return { key: `common`, label: `Comum`, nameClass: `text-[#f2e7d5]`, badgeClass: `text-[#b4a58d] border-[#4d3d2c] bg-[#1a1510]`, rim: `#6b563c`, core: `#261d14`, glyph: `#b59767` };
+  let t2 = e2.enchantments?.length || 0, n2 = e2.value || 0, r2 = e2.power || 0;
+  if (e2.kind === `relic` || t2 >= 2 || n2 >= 260) return { key: `epic`, label: e2.kind === `relic` ? `Rel\xEDquia` : `\xC9pico`, nameClass: `text-[#f0cf6e]`, badgeClass: `text-[#e5b8ff] border-[#9d7ae8] bg-[#241633]`, rim: `#e8b968`, core: `#4a2d0c`, glyph: `#ffdf7a` };
+  if (t2 >= 1 || e2.tempered || n2 >= 110 || r2 >= 18) return { key: `rare`, label: t2 >= 1 ? `Encantado` : `Raro`, nameClass: `text-[#f0cf6e]`, badgeClass: `text-[#78dcff] border-[#4a85ad] bg-[#10202e]`, rim: `#d4a359`, core: `#35230e`, glyph: `#f0cf6e` };
+  return { key: `common`, label: `Comum`, nameClass: `text-[#f2e7d5]`, badgeClass: `text-[#b4a58d] border-[#4d3d2c] bg-[#1a1510]`, rim: `#6b563c`, core: `#1d1610`, glyph: `#8f7653` };
+}
+function getItemKindLabel(e2) {
+  switch (e2?.kind) {
+    case `weapon`:
+      return `Arma`;
+    case `armor`:
+      return `Armadura`;
+    case `helmet`:
+      return `Elmo / Capacete`;
+    case `amulet`:
+      return `Amuleto`;
+    case `potion_hp`:
+      return `Po\xE7\xE3o de Vida`;
+    case `potion_mp`:
+      return `Po\xE7\xE3o de Mana`;
+    case `potion_breath`:
+      return `Elixir Aqu\xE1tico`;
+    case `torch`:
+      return `Suprimento de Tocha`;
+    case `repair_kit`:
+    case `consumable`:
+      return `Kit de Reparo`;
+    case `lockpick`:
+      return `Ferramenta`;
+    case `relic`:
+      return `Rel\xEDquia`;
+    case `reagent`:
+      return `Reagente`;
+    default:
+      return `Item`;
+  }
+}
+function AqwCrestBadge({ tier: e2, equipped: t2 }) {
+  let n2 = t2 ? `#73b87e` : e2.rim, r2 = t2 ? `#16361f` : e2.core, i2 = t2 ? `#9de0a8` : e2.glyph;
+  return (0, B.jsxs)(`svg`, { width: 24, height: 24, viewBox: `0 0 24 24`, className: `shrink-0`, "aria-hidden": `true`, children: [(0, B.jsx)(`circle`, { cx: 12, cy: 12, r: 10.5, fill: r2, stroke: n2, strokeWidth: 1.5 }), (0, B.jsx)(`circle`, { cx: 12, cy: 12, r: 7.5, fill: `none`, stroke: n2, strokeOpacity: 0.55, strokeWidth: 0.9, strokeDasharray: `2 1.5` }), (0, B.jsx)(`path`, { d: t2 ? `M8.5 12.2 11 14.6 15.8 9.6` : `M12 6.8 13.7 10.2 17.4 10.7 14.7 13.3 15.3 17 12 15.2 8.7 17 9.3 13.3 6.6 10.7 10.3 10.2Z`, fill: t2 ? `none` : i2, stroke: t2 ? i2 : `none`, strokeWidth: t2 ? 2 : 0, strokeLinecap: `round`, strokeLinejoin: `round` })] });
+}
+function AqwItemArtwork({ item: e2, size: t2 = 96 }) {
+  let s2 = getItemIconSrc(e2);
+  if (s2) return (0, B.jsx)(AqwCroppedIcon, { src: s2, alt: e2.name || `Item`, sizeClass: t2 >= 96 ? `aqw-art-xl` : `aqw-art-lg` });
+  let n2 = getItemTier(e2), r2 = e2.kind === `weapon` ? $t(e2) : null, i2 = (e2.name || ``).toLowerCase(), a2 = e2.kind === `armor` ? en(e2, `knight`) : null, o2 = e2.kind === `helmet` ? tn(e2) : null;
+  if (e2.kind === `weapon`) {
+    if (r2 === `bow`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`path`, { d: `M20 10 C42 16, 44 48, 20 54`, fill: `none`, stroke: `#9e6b35`, strokeWidth: 4.5, strokeLinecap: `round` }), (0, B.jsx)(`path`, { d: `M20 10 C38 17, 40 47, 20 54`, fill: `none`, stroke: `#e8b968`, strokeWidth: 1.4, strokeLinecap: `round` }), (0, B.jsx)(`line`, { x1: 20, y1: 10, x2: 20, y2: 54, stroke: `#d6cab6`, strokeWidth: 1.2 }), (0, B.jsx)(`line`, { x1: 12, y1: 32, x2: 50, y2: 32, stroke: `#c5954b`, strokeWidth: 2 }), (0, B.jsx)(`polygon`, { points: `54,32 46,28 48,32 46,36`, fill: `#e6edf5` }), (0, B.jsx)(`polygon`, { points: `12,32 17,29 15,32 17,35`, fill: `#b9382c` })] });
+    if (r2 === `staff`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`line`, { x1: 16, y1: 54, x2: 44, y2: 20, stroke: `#6e4421`, strokeWidth: 4.5, strokeLinecap: `round` }), (0, B.jsx)(`path`, { d: `M40 24 C38 14, 52 10, 52 20 C52 26, 44 28, 40 24 Z`, fill: `none`, stroke: `#e8b968`, strokeWidth: 2.5 }), (0, B.jsx)(`circle`, { cx: 46, cy: 17, r: 6.5, fill: `#9d7ae8`, stroke: `#e8d8ff`, strokeWidth: 1.3 }), (0, B.jsx)(`circle`, { cx: 44, cy: 15, r: 2, fill: `#ffffff`, fillOpacity: 0.75 })] });
+    if (r2 === `axe`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`line`, { x1: 16, y1: 52, x2: 46, y2: 14, stroke: `#6b4523`, strokeWidth: 4.5, strokeLinecap: `round` }), (0, B.jsx)(`path`, { d: `M36 16 C48 12, 56 22, 52 34 C45 30, 40 26, 36 16 Z`, fill: `#cfd8e3`, stroke: `#e8b968`, strokeWidth: 1.6 }), (0, B.jsx)(`path`, { d: `M33 20 C24 14, 18 20, 22 30 C27 28, 30 24, 33 20 Z`, fill: `#b5c0ce`, stroke: `#e8b968`, strokeWidth: 1.4 }), (0, B.jsx)(`circle`, { cx: 39, cy: 23, r: 3, fill: `#d4a359` })] });
+    if (r2 === `dagger`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`polygon`, { points: `49,13 31,37 26,32`, fill: `#e2e9f0`, stroke: `#8fa0b3`, strokeWidth: 1.2 }), (0, B.jsx)(`line`, { x1: 23, y1: 29, x2: 34, y2: 40, stroke: `#d4a359`, strokeWidth: 3.5, strokeLinecap: `round` }), (0, B.jsx)(`line`, { x1: 27, y1: 36, x2: 17, y2: 47, stroke: `#5a351e`, strokeWidth: 4, strokeLinecap: `round` }), (0, B.jsx)(`circle`, { cx: 16, cy: 48, r: 3, fill: `#e8b968` })] });
+    return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`polygon`, { points: `52,11 49,21 28,42 22,36 43,15`, fill: `#dce5ef`, stroke: `#99a8ba`, strokeWidth: 1.2 }), (0, B.jsx)(`line`, { x1: 47, y1: 16, x2: 26, y2: 37, stroke: `#ffffff`, strokeOpacity: 0.7, strokeWidth: 1.4 }), (0, B.jsx)(`line`, { x1: 19, y1: 31, x2: 33, y2: 45, stroke: `#e8b968`, strokeWidth: 4, strokeLinecap: `round` }), (0, B.jsx)(`line`, { x1: 25, y1: 39, x2: 15, y2: 49, stroke: `#6e221b`, strokeWidth: 4.5, strokeLinecap: `round` }), (0, B.jsx)(`circle`, { cx: 14, cy: 50, r: 3.5, fill: `#f0cf6e` })] });
+  }
+  if (e2.kind === `armor`) {
+    let t3 = a2 === `robe` ? `#385792` : a2 === `leather` ? (i2.includes(`verde`) ? `#2e5c3e` : `#7a4d2c`) : `#8997a8`, r3 = a2 === `robe` ? `#e8b968` : `#d4a359`;
+    return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`path`, { d: `M18 14 L26 12 L32 18 L38 12 L46 14 L52 24 L46 30 L44 50 L20 50 L18 30 L12 24 Z`, fill: t3, stroke: r3, strokeWidth: 2, strokeLinejoin: `round` }), (0, B.jsx)(`path`, { d: `M25 22 L32 28 L39 22`, fill: `none`, stroke: r3, strokeWidth: 1.8 }), (0, B.jsx)(`line`, { x1: 21, y1: 39, x2: 43, y2: 39, stroke: `#3c2817`, strokeWidth: 3.5 }), (0, B.jsx)(`rect`, { x: 29, y: 36.5, width: 6, height: 5, rx: 1, fill: `#f0cf6e` })] });
+  }
+  if (e2.kind === `helmet`) {
+    let t3 = o2 === `arcane_circlet` || o2 === `royal_helm`;
+    return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [t3 ? (0, B.jsxs)(B.Fragment, { children: [(0, B.jsx)(`path`, { d: `M14 38 C16 20, 48 20, 50 38 L44 40 L32 34 L20 40 Z`, fill: `#e8b968`, stroke: `#7d561f`, strokeWidth: 1.8 }), (0, B.jsx)(`polygon`, { points: `32,17 37,26 32,33 27,26`, fill: `#64d2ff`, stroke: `#ffffff`, strokeWidth: 1 })] }) : (0, B.jsxs)(B.Fragment, { children: [(0, B.jsx)(`path`, { d: `M16 44 L16 30 C16 14, 48 14, 48 30 L48 44 L38 48 L36 35 L28 35 L26 48 Z`, fill: `#99a6b5`, stroke: `#e8b968`, strokeWidth: 1.8, strokeLinejoin: `round` }), (0, B.jsx)(`rect`, { x: 23, y: 27, width: 18, height: 4, rx: 1.5, fill: `#151210` }), (0, B.jsx)(`line`, { x1: 32, y1: 16, x2: 32, y2: 35, stroke: `#d4a359`, strokeWidth: 2 })] })] });
+  }
+  if (e2.kind === `amulet`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`path`, { d: `M20 12 C18 24, 24 30, 32 30 C40 30, 46 24, 44 12`, fill: `none`, stroke: `#e8b968`, strokeWidth: 2.2, strokeDasharray: `3 1.5` }), (0, B.jsx)(`circle`, { cx: 32, cy: 38, r: 12, fill: `#4c3111`, stroke: `#f0cf6e`, strokeWidth: 2.5 }), (0, B.jsx)(`polygon`, { points: `32,29 39,38 32,47 25,38`, fill: `#b784f5`, stroke: `#f2e7ff`, strokeWidth: 1.3 })] });
+  if (e2.kind === `potion_hp` || e2.kind === `potion_mp` || e2.kind === `potion_breath`) {
+    let t3 = e2.kind === `potion_hp` ? `#d9382e` : e2.kind === `potion_mp` ? `#3b82f6` : `#22b8cf`, r3 = e2.kind === `potion_hp` ? `#ff857a` : e2.kind === `potion_mp` ? `#8ec5ff` : `#8ce9f5`;
+    return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`rect`, { x: 27, y: 10, width: 10, height: 6, rx: 1.5, fill: `#8c5f34` }), (0, B.jsx)(`path`, { d: `M26 16 L38 16 L37 24 L48 40 C50 45, 47 52, 40 52 L24 52 C17 52, 14 45, 16 40 L27 24 Z`, fill: `#151c24`, stroke: `#a8c0d6`, strokeWidth: 2 }), (0, B.jsx)(`path`, { d: `M19 39 L45 39 L47 42 C48 46, 45 50, 40 50 L24 50 C19 50, 16 46, 17 42 Z`, fill: t3 }), (0, B.jsx)(`circle`, { cx: 27, cy: 43, r: 2.2, fill: r3 }), (0, B.jsx)(`circle`, { cx: 36, cy: 45, r: 1.5, fill: r3 })] });
+  }
+  if (e2.kind === `torch`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`line`, { x1: 22, y1: 52, x2: 38, y2: 26, stroke: `#7a4d28`, strokeWidth: 6, strokeLinecap: `round` }), (0, B.jsx)(`path`, { d: `M35 28 C30 18, 42 8, 44 16 C48 12, 52 24, 42 30 Z`, fill: `#f28b30` }), (0, B.jsx)(`path`, { d: `M37 26 C35 20, 42 15, 42 21 C44 20, 44 26, 39 28 Z`, fill: `#ffdf7a` })] });
+  if (e2.kind === `lockpick`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`path`, { d: `M16 48 L42 18 L47 21 L44 25`, fill: `none`, stroke: `#cbd5e1`, strokeWidth: 2.8, strokeLinecap: `round`, strokeLinejoin: `round` }), (0, B.jsx)(`path`, { d: `M24 50 L48 26 L51 31`, fill: `none`, stroke: `#d4a359`, strokeWidth: 2.5, strokeLinecap: `round`, strokeLinejoin: `round` }), (0, B.jsx)(`circle`, { cx: 16, cy: 48, r: 4, fill: `none`, stroke: `#cbd5e1`, strokeWidth: 2.2 })] });
+  if (e2.kind === `relic`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`circle`, { cx: 32, cy: 32, r: 17, fill: `#2c1d0b`, stroke: `#f0cf6e`, strokeWidth: 2.5 }), (0, B.jsx)(`polygon`, { points: `32,12 36,26 50,32 36,38 32,52 28,38 14,32 28,26`, fill: `#e8b968`, stroke: `#fff4dc`, strokeWidth: 1 }), (0, B.jsx)(`circle`, { cx: 32, cy: 32, r: 5, fill: `#64d2ff` })] });
+  if (e2.kind === `repair_kit` || e2.kind === `consumable`) return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`rect`, { x: 16, y: 22, width: 32, height: 24, rx: 4, fill: `#5c3920`, stroke: `#c5954b`, strokeWidth: 2 }), (0, B.jsx)(`line`, { x1: 24, y1: 40, x2: 40, y2: 24, stroke: `#cbd5e1`, strokeWidth: 3.5, strokeLinecap: `round` }), (0, B.jsx)(`rect`, { x: 35, y: 19, width: 10, height: 6, rx: 1, transform: `rotate(45 40 22)`, fill: `#94a3b8` })] });
+  return (0, B.jsxs)(`svg`, { width: t2, height: t2, viewBox: `0 0 64 64`, children: [(0, B.jsx)(`polygon`, { points: `32,12 46,24 41,48 23,48 18,24`, fill: i2.includes(`rubi`) || i2.includes(`fogo`) || i2.includes(`carmesim`) ? `#c43e33` : i2.includes(`ferro`) || i2.includes(`min\xE9rio`) ? `#7d8a99` : `#3b8256`, stroke: n2.rim, strokeWidth: 2 }), (0, B.jsx)(`polygon`, { points: `32,16 40,26 32,44 24,26`, fill: `#ffffff`, fillOpacity: 0.25 })] });
+}
+function StaticPlayerSprite({ atlas: e2, playerLook: t2, width: n2 = 128, height: r2 = 148, className: i2 = `` }) {
+  let a2 = (0, C.useRef)(null), o2 = JSON.stringify(t2 || {});
+  return (0, C.useEffect)(() => {
+    let c2 = false, l2 = () => {
+      let t3 = a2.current;
+      if (!t3 || !(e2 && e2.ready || t2)) return;
+      let i3 = t3.getContext(`2d`);
+      if (!i3) return;
+      i3.imageSmoothingEnabled = false, i3.clearRect(0, 0, n2, r2);
+      let { canvas: a3, frame: o3, flipX: s2 } = t2 ? Nn(t2, `IDLE`, 0, `front`) : Nr(e2, `warrior`, `gold`, `IDLE`, 0), u2 = r2 - 20, d2 = n2 - 20, f2 = Math.min(u2 / 128, d2 / 104), p2 = Math.round(o3.w * f2), m2 = Math.round(o3.h * f2), h2 = Math.round(o3.baselineOffset * f2), g2 = Math.round((n2 - p2) / 2), _2 = Math.round(r2 - 10 - m2 - h2);
+      i3.fillStyle = `rgba(0, 0, 0, 0.45)`, i3.beginPath(), i3.ellipse(n2 / 2, r2 - 10 + 2, Math.max(14, p2 * 0.42), 5, 0, 0, Math.PI * 2), i3.fill(), i3.save(), s2 ? (i3.translate(g2 + p2, _2), i3.scale(-1, 1), i3.drawImage(a3, o3.x, o3.y, o3.w, o3.h, 0, 0, p2, m2)) : i3.drawImage(a3, o3.x, o3.y, o3.w, o3.h, g2, _2, p2, m2), i3.restore();
+    };
+    return l2(), jt().then(() => {
+      c2 || l2();
+    }), gn().then(() => {
+      c2 || l2();
+    }), () => {
+      c2 = true;
+    };
+  }, [e2?.ready, o2, n2, r2]), (0, B.jsx)(`canvas`, { ref: a2, width: n2, height: r2, className: `pixelated block ${i2}` });
+}
+function buildPreviewLook(e2, t2) {
+  let n2 = nn(e2);
+  if (!t2) return n2;
+  if (t2.kind === `weapon`) return { ...n2, weaponKind: $t(t2), weaponDrawn: true };
+  if (t2.kind === `armor`) return { ...n2, armorStyle: en(t2, e2.classId) };
+  if (t2.kind === `helmet`) return { ...n2, helmetStyle: tn(t2) };
+  return n2;
+}
 function Jr({ atlas: e2, player: t2, onUseOrEquipItem: n2, onUnequipSlot: r2, onToggleWeaponDrawn: i2, onClose: a2 }) {
-  let [o2, s2] = (0, C.useState)(`front`), [c2, l2] = (0, C.useState)(`all`), [u2, d2] = (0, C.useState)(null), f2 = nn(t2), p2 = t2.equippedArmor.power + (t2.equippedHelmet?.power ?? 0), m2 = t2.inventory.filter((e3) => c2 === `all` ? true : c2 === `gear` ? e3.kind === `weapon` || e3.kind === `armor` || e3.kind === `helmet` || e3.kind === `amulet` : c2 === `potions` ? e3.kind === `potion_hp` || e3.kind === `potion_mp` || e3.kind === `potion_breath` || e3.kind === `torch` || e3.kind === `repair_kit` || e3.kind === `consumable` : e3.kind === `reagent` || e3.kind === `lockpick` || e3.kind === `relic`);
-  return (0, B.jsx)(`div`, { className: `fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3 sm:p-4`, children: (0, B.jsxs)(`div`, { className: `rpg-panel rounded-md max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#34291f] bg-[#14100d]`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-2.5 min-w-0`, children: [(0, B.jsx)(O, { className: `w-5 h-5 text-[#d4a359] shrink-0` }), (0, B.jsxs)(`h2`, { className: `font-display text-base sm:text-lg font-semibold text-[#f2e7d5] truncate`, children: [`Mochila e Equipamentos \xB7 `, t2.name] })] }), (0, B.jsxs)(`div`, { className: `flex items-center gap-3 shrink-0`, children: [(0, B.jsxs)(`span`, { className: `text-xs font-mono-tabular font-semibold text-[#f0cf6e]`, children: [`Ouro: `, t2.gold] }), (0, B.jsx)(`button`, { type: `button`, onClick: a2, className: `rpg-btn p-1.5 rounded-sm cursor-pointer`, "aria-label": `Fechar mochila`, children: (0, B.jsx)(Me, { className: `w-4 h-4` }) })] })] }), (0, B.jsxs)(`div`, { className: `p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto flex-1`, children: [(0, B.jsxs)(`div`, { className: `lg:col-span-5 rpg-subpanel rounded-sm p-3.5 flex flex-col gap-3`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between border-b border-[#292017] pb-2`, children: [(0, B.jsx)(`span`, { className: `font-display text-xs text-[#b59767]`, children: `Equipamento em Uso` }), (0, B.jsxs)(`span`, { className: `text-[11px] font-mono-tabular text-[#c7baa4]`, children: [`Ataque `, t2.equippedWeapon.power, ` \xB7 Defesa `, p2] })] }), (0, B.jsxs)(`div`, { className: `grid grid-cols-12 gap-2 items-stretch`, children: [(0, B.jsxs)(`div`, { className: `col-span-4 flex flex-col gap-1.5`, children: [(0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: t2.equippedHelmet?.name || `Sem Capacete`, detail: t2.equippedHelmet?.description || `Nenhum elmo equipado no momento.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: t2.equippedHelmet?.name || `Sem Capacete`, detail: t2.equippedHelmet?.description || `Nenhum elmo equipado no momento.` });
-  }, className: `bg-[#16120e] border border-[#4d3d2c] hover:border-[#8f6b39] rounded-sm p-1.5 flex flex-col gap-1 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between gap-1`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#8f806b] flex items-center gap-1`, children: [(0, B.jsx)(se, { className: `w-3 h-3 text-[#d4a359]` }), `Elmo`] }), t2.equippedHelmet && (0, B.jsx)(`button`, { type: `button`, onClick: (e3) => {
-    e3.stopPropagation(), r2(`helmet`);
-  }, className: `text-[9px] text-[#e07b72] hover:underline cursor-pointer`, children: `Tirar` })] }), (0, B.jsx)(`div`, { className: `text-[11px] text-[#f2e7d5] truncate font-medium`, children: t2.equippedHelmet?.name || `Vazio` }), t2.equippedHelmet && (0, B.jsxs)(`div`, { className: `text-[9px] font-mono-tabular text-[#9ec7a7]`, children: [`Durab. `, Math.round(t2.equippedHelmet.durability ?? 100), `%`] })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: t2.equippedArmor.name, detail: `${t2.equippedArmor.description} (Defesa +${t2.equippedArmor.power} \xB7 Durabilidade ${Math.round(t2.equippedArmor.durability ?? 100)}%)` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: t2.equippedArmor.name, detail: `${t2.equippedArmor.description} (Defesa +${t2.equippedArmor.power} \xB7 Durabilidade ${Math.round(t2.equippedArmor.durability ?? 100)}%)` });
-  }, className: `bg-[#16120e] border border-[#4d3d2c] hover:border-[#8f6b39] rounded-sm p-1.5 flex flex-col gap-1 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#8f806b] flex items-center gap-1`, children: [(0, B.jsx)(ye, { className: `w-3 h-3 text-[#9cc2e3]` }), `Armadura`] }), (0, B.jsx)(`div`, { className: `text-[11px] text-[#f2e7d5] truncate font-medium`, children: t2.equippedArmor.name }), (0, B.jsxs)(`div`, { className: `text-[9px] font-mono-tabular text-[#9ec7a7]`, children: [`Durab. `, Math.round(t2.equippedArmor.durability ?? 100), `%`] })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: `Manoplas / Luvas`, detail: `Espa\xE7o reservado para equipamentos de m\xE3os em futuras atualiza\xE7\xF5es.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: `Manoplas / Luvas`, detail: `Espa\xE7o reservado para equipamentos de m\xE3os em futuras atualiza\xE7\xF5es.` });
-  }, className: `bg-[#110e0b] border border-dashed border-[#34291f] hover:border-[#5c4832] rounded-sm p-1.5 flex flex-col gap-0.5 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#706250] flex items-center gap-1`, children: [(0, B.jsx)(oe, { className: `w-3 h-3` }), `Luvas`] }), (0, B.jsx)(`div`, { className: `text-[10px] text-[#6d5f4e] truncate`, children: `Espa\xE7o livre` })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: `Botas`, detail: `Espa\xE7o reservado para cal\xE7ados e grevas em futuras atualiza\xE7\xF5es.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: `Botas`, detail: `Espa\xE7o reservado para cal\xE7ados e grevas em futuras atualiza\xE7\xF5es.` });
-  }, className: `bg-[#110e0b] border border-dashed border-[#34291f] hover:border-[#5c4832] rounded-sm p-1.5 flex flex-col gap-0.5 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#706250] flex items-center gap-1`, children: [(0, B.jsx)(re, { className: `w-3 h-3` }), `Botas`] }), (0, B.jsx)(`div`, { className: `text-[10px] text-[#6d5f4e] truncate`, children: `Espa\xE7o livre` })] })] }), (0, B.jsxs)(`div`, { className: `col-span-4 bg-[#0d0a08] border border-[#34291f] rounded-sm p-2 flex flex-col items-center justify-between gap-2`, children: [(0, B.jsx)(`div`, { className: `text-[10px] font-display text-[#b59767] text-center truncate w-full`, children: t2.className }), (0, B.jsx)(Pr, { atlas: e2, anim: t2.anim, playerLook: f2, view: o2, width: 102, height: 122 }), (0, B.jsx)(`div`, { className: `flex items-center gap-1`, children: [`front`, `back`, `side`].map((e3) => (0, B.jsx)(`button`, { type: `button`, onClick: () => s2(e3), className: `px-1.5 py-0.5 text-[10px] rounded-xs border cursor-pointer ${o2 === e3 ? `bg-[#8c6228] border-[#c5954b] text-[#fbf5ea]` : `bg-[#17130f] border-[#32281e] text-[#b4a58d]`}`, children: e3 === `front` ? `F` : e3 === `back` ? `C` : `L` }, e3)) })] }), (0, B.jsxs)(`div`, { className: `col-span-4 flex flex-col gap-1.5`, children: [(0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: t2.equippedWeapon.name, detail: `${t2.equippedWeapon.description} (Poder +${t2.equippedWeapon.power})` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: t2.equippedWeapon.name, detail: `${t2.equippedWeapon.description} (Poder +${t2.equippedWeapon.power})` });
-  }, className: `bg-[#16120e] border border-[#c5954b]/70 hover:border-[#f0cf6e] rounded-sm p-1.5 flex flex-col gap-1 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#d4a359] flex items-center gap-1`, children: [(0, B.jsx)(we, { className: `w-3 h-3` }), `Arma`] }), (0, B.jsx)(`div`, { className: `text-[11px] text-[#f2e7d5] truncate font-medium`, children: t2.equippedWeapon.name }), (0, B.jsxs)(`div`, { className: `text-[9px] font-mono-tabular text-[#9ec7a7]`, children: [`Durab. `, Math.round(t2.equippedWeapon.durability ?? 100), `%`] })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: t2.equippedAmulet?.name || `Sem Amuleto`, detail: t2.equippedAmulet?.description || `Nenhum amuleto equipado no momento.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: t2.equippedAmulet?.name || `Sem Amuleto`, detail: t2.equippedAmulet?.description || `Nenhum amuleto equipado no momento.` });
-  }, className: `bg-[#16120e] border border-[#4d3d2c] hover:border-[#8f6b39] rounded-sm p-1.5 flex flex-col gap-1 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between gap-1`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#8f806b] flex items-center gap-1`, children: [(0, B.jsx)(ie, { className: `w-3 h-3 text-[#b784f5]` }), `Amuleto`] }), t2.equippedAmulet && (0, B.jsx)(`button`, { type: `button`, onClick: (e3) => {
-    e3.stopPropagation(), r2(`amulet`);
-  }, className: `text-[9px] text-[#e07b72] hover:underline cursor-pointer`, children: `Tirar` })] }), (0, B.jsx)(`div`, { className: `text-[11px] text-[#f2e7d5] truncate font-medium`, children: t2.equippedAmulet?.name || `Vazio` })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: `M\xE3o Secund\xE1ria / Escudo`, detail: `Espa\xE7o reservado para escudos e grim\xF3rios em futuras atualiza\xE7\xF5es.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: `M\xE3o Secund\xE1ria / Escudo`, detail: `Espa\xE7o reservado para escudos e grim\xF3rios em futuras atualiza\xE7\xF5es.` });
-  }, className: `bg-[#110e0b] border border-dashed border-[#34291f] hover:border-[#5c4832] rounded-sm p-1.5 flex flex-col gap-0.5 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#706250] flex items-center gap-1`, children: [(0, B.jsx)(ye, { className: `w-3 h-3` }), `Secund\xE1ria`] }), (0, B.jsx)(`div`, { className: `text-[10px] text-[#6d5f4e] truncate`, children: `Espa\xE7o livre` })] }), (0, B.jsxs)(`div`, { role: `button`, tabIndex: 0, onClick: () => d2({ title: `Manto / Capa`, detail: `Espa\xE7o reservado para capas de fac\xE7\xE3o e mantos em futuras atualiza\xE7\xF5es.` }), onKeyDown: (e3) => {
-    e3.key === `Enter` && d2({ title: `Manto / Capa`, detail: `Espa\xE7o reservado para capas de fac\xE7\xE3o e mantos em futuras atualiza\xE7\xF5es.` });
-  }, className: `bg-[#110e0b] border border-dashed border-[#34291f] hover:border-[#5c4832] rounded-sm p-1.5 flex flex-col gap-0.5 cursor-pointer transition-colors`, children: [(0, B.jsxs)(`span`, { className: `text-[9px] font-mono-tabular text-[#706250] flex items-center gap-1`, children: [(0, B.jsx)(ce, { className: `w-3 h-3` }), `Manto`] }), (0, B.jsx)(`div`, { className: `text-[10px] text-[#6d5f4e] truncate`, children: `Espa\xE7o livre` })] })] })] }), (0, B.jsx)(`button`, { type: `button`, onClick: i2, className: `rpg-btn w-full py-1.5 px-3 text-xs rounded-sm cursor-pointer`, children: t2.weaponDrawn ? `Guardar Arma nas Costas [X]` : `Empunhar Arma [X]` }), (0, B.jsxs)(`div`, { className: `bg-[#0e0b09] border border-[#292017] rounded-sm p-2.5 text-xs min-h-[54px]`, children: [(0, B.jsx)(`div`, { className: `font-semibold text-[#e8b968]`, children: u2 ? u2.title : t2.equippedWeapon.name }), (0, B.jsx)(`div`, { className: `text-[#a5967f] text-[11px] mt-0.5`, children: u2 ? u2.detail : `Clique em qualquer espa\xE7o equipado acima para inspecionar seus detalhes.` })] })] }), (0, B.jsxs)(`div`, { className: `lg:col-span-7 flex flex-col gap-3 min-h-0`, children: [(0, B.jsx)(`div`, { className: `flex flex-wrap items-center justify-between gap-2 border-b border-[#292017] pb-2`, children: (0, B.jsx)(`div`, { className: `flex flex-wrap gap-1.5`, children: [[`all`, `Todos (${t2.inventory.length})`], [`gear`, `Equipamentos`], [`potions`, `Po\xE7\xF5es e Tochas`], [`resources`, `Recursos e Chaves`]].map(([e3, t3]) => (0, B.jsx)(`button`, { type: `button`, onClick: () => l2(e3), className: `px-2.5 py-1 text-xs rounded-sm cursor-pointer transition-colors ${c2 === e3 ? `bg-[#8c6228] text-[#fbf5ea]` : `bg-[#1a1510] text-[#b4a58d] hover:text-[#f2e7d5]`}`, children: t3 }, e3)) }) }), (0, B.jsxs)(`div`, { className: `grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 max-h-[54vh]`, children: [m2.length === 0 && (0, B.jsx)(`div`, { className: `sm:col-span-2 text-sm text-[#8f806b] py-6 text-center rpg-subpanel rounded-sm`, children: `Nenhum item encontrado nesta categoria.` }), m2.map((e3) => {
-    let t3 = e3.kind === `potion_hp` || e3.kind === `potion_mp` || e3.kind === `potion_breath` || e3.kind === `torch` || e3.kind === `repair_kit` || e3.kind === `consumable` || e3.kind === `weapon` || e3.kind === `armor` || e3.kind === `helmet` || e3.kind === `amulet`, r3 = e3.kind === `weapon` || e3.kind === `armor` || e3.kind === `helmet` || e3.kind === `amulet`, i3 = e3.kind === `weapon` || e3.kind === `armor` || e3.kind === `helmet`;
-    return (0, B.jsxs)(`div`, { className: `rpg-subpanel p-3 rounded-sm flex items-center justify-between gap-2.5 hover:border-[#4d3d2c] transition-colors`, children: [(0, B.jsxs)(`div`, { className: `flex items-start gap-2.5 min-w-0`, children: [(0, B.jsx)(`div`, { className: `w-8 h-8 rounded-sm bg-[#16120e] border border-[#34291f] flex items-center justify-center shrink-0 mt-0.5`, children: (0, B.jsx)(qr, { item: e3 }) }), (0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsxs)(`div`, { className: `text-xs font-semibold text-[#f2e7d5] truncate`, children: [e3.name, ` `, e3.qty > 1 ? `x${e3.qty}` : ``] }), (0, B.jsx)(`div`, { className: `text-[11px] text-[#a5967f] line-clamp-2 mt-0.5`, children: e3.description }), (0, B.jsxs)(`div`, { className: `text-[10px] font-mono-tabular text-[#b59767] mt-1`, children: [`Poder `, e3.power, ` \xB7 `, e3.value, `o`, i3 ? ` \xB7 Durab. ${Math.round(e3.durability ?? 100)}%` : ``] })] })] }), t3 && (0, B.jsx)(`button`, { type: `button`, onClick: () => n2(e3), className: `rpg-btn px-2.5 py-1.5 text-[11px] rounded-sm shrink-0 cursor-pointer`, children: r3 ? `Equipar` : `Usar` })] }, e3.id);
-  })] })] })] })] }) });
+  let [c2, l2] = (0, C.useState)(`all`), [g2, _2] = (0, C.useState)(false), [v2, y2] = (0, C.useState)(null), w2 = t2.equippedArmor.power + (t2.equippedHelmet?.power ?? 0), D2 = (e3) => e3.kind === `weapon` || e3.kind === `armor` || e3.kind === `helmet` || e3.kind === `amulet`, k2 = (e3) => e3.kind === `potion_hp` || e3.kind === `potion_mp` || e3.kind === `potion_breath` || e3.kind === `torch` || e3.kind === `repair_kit` || e3.kind === `consumable`, A2 = (e3) => e3.kind === `reagent` || e3.kind === `lockpick` || e3.kind === `relic`;
+  (0, C.useEffect)(() => {
+    let e3 = (e4) => {
+      e4.key === `Escape` && (e4.stopPropagation(), v2 ? y2(null) : g2 ? _2(false) : a2());
+    };
+    return window.addEventListener(`keydown`, e3, true), () => window.removeEventListener(`keydown`, e3, true);
+  }, [v2, g2, a2]);
+  let M2 = t2.inventory.filter((e3) => {
+    if (c2 === `gear` && !D2(e3)) return false;
+    if (c2 === `potions` && !k2(e3)) return false;
+    if (c2 === `resources` && !A2(e3)) return false;
+    return true;
+  }), N2 = t2.inventory.filter(D2).length, P2 = t2.inventory.filter(k2).length, R2 = t2.inventory.filter(A2).length, z2 = (e3, n3 = `inventory`, r3) => {
+    y2({ source: n3, slot: r3, item: e3 });
+  }, V2 = () => {
+    if (!v2) return;
+    let e3 = v2.item;
+    if (v2.source === `equipped`) {
+      if ((v2.slot === `helmet` || v2.slot === `amulet`) && e3) {
+        r2(v2.slot), y2({ source: `inventory`, item: { ...e3, qty: 1 } });
+        return;
+      }
+      if (v2.slot === `weapon`) {
+        i2();
+        return;
+      }
+      if (v2.slot === `armor`) {
+        U.playUiClick();
+        return;
+      }
+      return;
+    }
+    n2(e3);
+    if (D2(e3)) y2({ source: `equipped`, slot: e3.kind, item: { ...e3, qty: 1 } });
+    else if ((e3.qty || 1) <= 1) y2(null);
+    else y2({ ...v2, item: { ...e3, qty: (e3.qty || 1) - 1 } });
+  }, U2 = v2?.item || null, W2 = U2 ? getItemTier(U2) : null, G2 = U2 && (U2.kind === `weapon` || U2.kind === `armor` || U2.kind === `helmet`), K2 = U2 && (D2(U2) || k2(U2)), q2 = v2?.source === `equipped` && (v2?.slot === `helmet` || v2?.slot === `amulet` || v2?.slot === `weapon` && t2.weaponDrawn);
+  return (0, B.jsx)(`div`, { className: `fixed inset-0 z-40 pointer-events-none flex items-center justify-center sm:justify-end p-2 sm:p-4`, children: (0, B.jsxs)(`div`, { className: `aqw-stage`, children: [v2 && U2 && W2 ? (0, B.jsxs)(`div`, { role: `dialog`, "aria-label": `Preview de ${U2.name}`, className: `aqw-preview-pop`, children: [(0, B.jsxs)(`div`, { className: `aqw-header`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-2 min-w-0`, children: [(0, B.jsx)(`span`, { className: `text-[10px] font-mono-tabular uppercase px-1.5 py-0.5 rounded-xs border ${W2.badgeClass}`, children: getItemKindLabel(U2) }), (0, B.jsx)(`span`, { className: `font-display text-xs font-bold text-[#f2e7d5] truncate`, children: `Preview do Item` })] }), (0, B.jsx)(`button`, { type: `button`, onClick: () => y2(null), className: `aqw-close-circle`, "aria-label": `Fechar preview do item`, children: (0, B.jsx)(Me, { className: `w-3.5 h-3.5` }) })] }), (0, B.jsx)(`div`, { className: `aqw-preview-stage ${W2.key === `epic` ? `is-epic` : W2.key === `rare` ? `is-rare` : ``}`, children: G2 ? (0, B.jsxs)(`div`, { className: `flex items-center justify-center gap-3 w-full`, children: [(0, B.jsxs)(`div`, { className: `flex flex-col items-center`, children: [(0, B.jsx)(StaticPlayerSprite, { atlas: e2, playerLook: buildPreviewLook(t2, U2), width: 112, height: 132 }), (0, B.jsx)(`div`, { className: `aqw-ground-ring aqw-ground-ring-sm` })] }), (0, B.jsx)(`div`, { className: `p-1.5 rounded-md bg-[#0e0b08]/85 border border-[#4d3d2c]`, children: (0, B.jsx)(AqwItemArtwork, { item: U2, size: 82 }) })] }) : (0, B.jsx)(`div`, { className: `p-2 rounded-md bg-[#0e0b08]/85 border border-[#4d3d2c]`, children: (0, B.jsx)(AqwItemArtwork, { item: U2, size: 104 }) }) }), (0, B.jsxs)(`div`, { className: `p-3.5 space-y-2.5 overflow-y-auto aqw-scroll`, children: [(0, B.jsxs)(`div`, { className: `flex items-start justify-between gap-2`, children: [(0, B.jsxs)(`div`, { className: `min-w-0`, children: [(0, B.jsxs)(`h3`, { className: `font-display text-sm font-bold leading-snug ${W2.nameClass}`, children: [U2.name, (U2.qty || 1) > 1 ? ` (x${U2.qty})` : ``] }), (0, B.jsxs)(`div`, { className: `flex items-center gap-1.5 mt-1 flex-wrap`, children: [(0, B.jsx)(`span`, { className: `text-[10px] font-mono-tabular px-1.5 py-0.5 rounded-xs border ${W2.badgeClass}`, children: W2.label }), v2.source === `equipped` && (v2.slot !== `weapon` || t2.weaponDrawn) && (0, B.jsx)(`span`, { className: `text-[10px] font-mono-tabular px-1.5 py-0.5 rounded-xs border border-[#456b50] bg-[#0c1c11] text-[#9de0a8]`, children: `\u2713 Equipado` }), U2.tempered && (0, B.jsx)(`span`, { className: `text-[10px] font-mono-tabular px-1.5 py-0.5 rounded-xs border border-[#b58133] bg-[#251808] text-[#f0cf78]`, children: `Temperado` })] })] }), (0, B.jsx)(AqwCrestBadge, { tier: W2, equipped: v2.source === `equipped` && (v2.slot !== `weapon` || t2.weaponDrawn) })] }), (0, B.jsx)(`p`, { className: `text-xs text-[#d6cab6] leading-relaxed`, children: U2.description || `Item sem descri\xE7\xE3o adicional.` }), (0, B.jsxs)(`div`, { className: `aqw-stat-grid text-xs font-mono-tabular`, children: [(0, B.jsxs)(`div`, { className: `aqw-stat-cell`, children: [(0, B.jsx)(`div`, { className: `text-[10px] text-[#8f806b]`, children: U2.kind === `potion_hp` ? `Cura de Vida` : U2.kind === `potion_mp` ? `Restaura Mana` : U2.kind === `armor` || U2.kind === `helmet` ? `Defesa` : `Poder` }), (0, B.jsxs)(`div`, { className: `text-[#78dcff] font-bold`, children: [`+`, U2.power ?? 0] })] }), (0, B.jsxs)(`div`, { className: `aqw-stat-cell`, children: [(0, B.jsx)(`div`, { className: `text-[10px] text-[#8f806b]`, children: `Valor Estimado` }), (0, B.jsxs)(`div`, { className: `text-[#f0cf6e] font-bold`, children: [U2.value ?? 0, ` ouro`] })] })] }), G2 && (() => {
+    let e3 = Math.max(0, Math.min(100, Math.round(U2.durability ?? 100)));
+    return (0, B.jsxs)(`div`, { className: `aqw-stat-cell`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between text-[10px] font-mono-tabular`, children: [(0, B.jsx)(`span`, { className: `text-[#8f806b]`, children: `Durabilidade` }), (0, B.jsxs)(`span`, { className: `text-[#9de0a8]`, children: [e3, `%`] })] }), (0, B.jsxs)(`svg`, { width: `100%`, height: 6, viewBox: `0 0 100 6`, preserveAspectRatio: `none`, className: `mt-1 rounded-full`, children: [(0, B.jsx)(`rect`, { x: 0, y: 0, width: 100, height: 6, rx: 3, fill: `#1e1711` }), (0, B.jsx)(`rect`, { x: 0, y: 0, width: e3, height: 6, rx: 3, fill: e3 > 50 ? `#479c63` : e3 > 25 ? `#d4a359` : `#c43e33` })] })] });
+  })(), U2.enchantments && U2.enchantments.length > 0 && (0, B.jsxs)(`div`, { className: `space-y-1`, children: [(0, B.jsx)(`div`, { className: `text-[10px] font-display text-[#b59767] uppercase tracking-wider`, children: `Encantamentos` }), U2.enchantments.map((e3, t3) => (0, B.jsxs)(`div`, { className: `aqw-stat-cell text-[11px] flex items-center justify-between gap-2`, children: [(0, B.jsx)(`span`, { className: `text-[#d07aff] font-semibold truncate`, children: e3.name }), (0, B.jsx)(`span`, { className: `text-[#9ec7a7] font-mono-tabular shrink-0`, children: e3.bonusDesc || `+${e3.bonus}` })] }, `${e3.id || t3}`))] })] }), (0, B.jsxs)(`div`, { className: `aqw-footer`, children: [v2.source === `inventory` && K2 ? (0, B.jsx)(`button`, { type: `button`, onClick: V2, className: `rpg-btn-primary px-3.5 py-1.5 text-xs font-semibold rounded-sm cursor-pointer flex-1`, children: D2(U2) ? `Equipar` : `Usar Item` }) : q2 ? (0, B.jsx)(`button`, { type: `button`, onClick: V2, className: `aqw-btn-crimson justify-center flex-1`, children: `Desequipar` }) : v2.source === `equipped` ? (0, B.jsx)(`button`, { type: `button`, onClick: V2, className: `rpg-btn-primary px-3.5 py-1.5 text-xs font-semibold rounded-sm cursor-pointer flex-1`, children: `Equipar` }) : (0, B.jsx)(`span`, { className: `text-[11px] text-[#9c8b74] px-1`, children: `Item de miss\xE3o / recurso` }), (0, B.jsx)(`button`, { type: `button`, onClick: () => y2(null), className: `rpg-btn px-3 py-1.5 text-xs rounded-sm cursor-pointer`, children: `Fechar` })] })] }) : null, (0, B.jsx)(`div`, { className: `aqw-inv-cluster`, children: (0, B.jsxs)(`div`, { className: `aqw-frame`, children: [(0, B.jsxs)(`div`, { className: `aqw-header`, children: [(0, B.jsx)(`div`, { className: `aqw-header-spacer` }), (0, B.jsx)(`h2`, { className: `aqw-title`, children: `Invent\xE1rio` }), (0, B.jsx)(`button`, { type: `button`, onClick: a2, className: `aqw-close-circle`, "aria-label": `Fechar invent\xE1rio`, children: (0, B.jsx)(Me, { className: `w-4 h-4` }) })] }), (0, B.jsxs)(`div`, { className: `aqw-equip-bar`, children: [(0, B.jsxs)(`div`, { className: `aqw-equip-group`, children: [(0, B.jsxs)(`button`, { type: `button`, onClick: () => z2(t2.equippedWeapon, `equipped`, `weapon`), title: `Arma equipada: ${t2.equippedWeapon.name}`, className: `aqw-strip-slot ${v2?.slot === `weapon` && v2?.source === `equipped` ? `is-active` : ``}`, children: [(0, B.jsx)(we, { className: `w-4 h-4 text-[#e8b968]` }), (0, B.jsx)(`span`, { className: `aqw-strip-check`, children: (0, B.jsx)(AqwCheckIcon, { className: `w-2.5 h-2.5` }) })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => z2(t2.equippedArmor, `equipped`, `armor`), title: `Armadura equipada: ${t2.equippedArmor.name}`, className: `aqw-strip-slot ${v2?.slot === `armor` && v2?.source === `equipped` ? `is-active` : ``}`, children: [(0, B.jsx)(ye, { className: `w-4 h-4 text-[#9cc2e3]` }), (0, B.jsx)(`span`, { className: `aqw-strip-check`, children: (0, B.jsx)(AqwCheckIcon, { className: `w-2.5 h-2.5` }) })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => t2.equippedHelmet ? z2(t2.equippedHelmet, `equipped`, `helmet`) : l2(`gear`), title: t2.equippedHelmet ? `Elmo equipado: ${t2.equippedHelmet.name}` : `Sem Elmo (ver Equipamentos)`, className: `aqw-strip-slot ${v2?.slot === `helmet` && v2?.source === `equipped` ? `is-active` : ``} ${t2.equippedHelmet ? `` : `is-empty`}`, children: [(0, B.jsx)(se, { className: `w-4 h-4 text-[#d4a359]` }), t2.equippedHelmet && (0, B.jsx)(`span`, { className: `aqw-strip-check`, children: (0, B.jsx)(AqwCheckIcon, { className: `w-2.5 h-2.5` }) })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => t2.equippedAmulet ? z2(t2.equippedAmulet, `equipped`, `amulet`) : l2(`gear`), title: t2.equippedAmulet ? `Amuleto equipado: ${t2.equippedAmulet.name}` : `Sem Amuleto (ver Equipamentos)`, className: `aqw-strip-slot ${v2?.slot === `amulet` && v2?.source === `equipped` ? `is-active` : ``} ${t2.equippedAmulet ? `` : `is-empty`}`, children: [(0, B.jsx)(ie, { className: `w-4 h-4 text-[#b784f5]` }), t2.equippedAmulet && (0, B.jsx)(`span`, { className: `aqw-strip-check`, children: (0, B.jsx)(AqwCheckIcon, { className: `w-2.5 h-2.5` }) })] })] }), (0, B.jsx)(`div`, { className: `aqw-strip-sep` }), (0, B.jsxs)(`div`, { className: `aqw-equip-group`, children: [(0, B.jsx)(`button`, { type: `button`, onClick: () => l2(`all`), title: `Todos os Itens`, className: `aqw-strip-slot ${c2 === `all` ? `is-active` : ``}`, children: (0, B.jsx)(O, { className: `w-4 h-4 text-[#d4a359]` }) }), (0, B.jsx)(`button`, { type: `button`, onClick: () => l2(`potions`), title: `Po\xE7\xF5es e Consum\xEDveis`, className: `aqw-strip-slot ${c2 === `potions` ? `is-active` : ``}`, children: (0, B.jsx)(F, { className: `w-4 h-4 text-[#e06358]` }) }), (0, B.jsx)(`button`, { type: `button`, onClick: () => l2(`resources`), title: `Recursos e Rel\xEDquias`, className: `aqw-strip-slot ${c2 === `resources` ? `is-active` : ``}`, children: (0, B.jsx)(Se, { className: `w-4 h-4 text-[#f0cf6e]` }) })] })] }), (0, B.jsxs)(`div`, { className: `aqw-tabs-bar`, children: [(0, B.jsx)(`div`, { className: `aqw-tabs`, children: [[`all`, `Todos (${t2.inventory.length})`], [`gear`, `Equip. (${N2})`], [`potions`, `Po\xE7\xF5es (${P2})`], [`resources`, `Recursos (${R2})`]].map(([e3, t3]) => (0, B.jsx)(`button`, { type: `button`, onClick: () => l2(e3), className: `aqw-tab ${c2 === e3 ? `is-active` : ``}`, children: t3 }, e3)) }), (0, B.jsxs)(`div`, { className: `aqw-spaces`, children: [(0, B.jsxs)(`div`, { className: `text-[11px] font-mono-tabular font-bold text-[#f2e7d5]`, children: [t2.inventory.length, ` / 100`] }), (0, B.jsx)(`div`, { className: `text-[9px] text-[#9c8b74]`, children: `Espa\xE7os` })] })] }), (0, B.jsxs)(`div`, { className: `aqw-list aqw-scroll`, children: [M2.length === 0 && (0, B.jsx)(`div`, { className: `py-12 text-center text-xs text-[#8f806b]`, children: `Nenhum item nesta categoria.` }), M2.map((e3) => {
+    let t3 = getItemTier(e3), n3 = v2?.source === `inventory` && v2?.item?.id === e3.id;
+    return (0, B.jsxs)(`button`, { type: `button`, onClick: () => z2(e3, `inventory`), className: `aqw-row ${n3 ? `is-selected` : ``}`, children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-2.5 min-w-0 flex-1`, children: [(0, B.jsxs)(`div`, { className: `aqw-item-socket`, children: [(0, B.jsx)(qr, { item: e3 }), (e3.qty || 1) > 1 && (0, B.jsx)(`span`, { className: `aqw-qty-pill font-mono-tabular`, children: e3.qty })] }), (0, B.jsxs)(`div`, { className: `min-w-0 flex-1`, children: [(0, B.jsxs)(`div`, { className: `text-xs font-semibold truncate ${t3.nameClass}`, children: [e3.name, (e3.qty || 1) > 1 ? ` x${e3.qty}` : ``] }), e3.enchantments && e3.enchantments.length > 0 && (0, B.jsxs)(`div`, { className: `text-[10px] text-[#b784f5] truncate`, children: [e3.enchantments.length, ` encantamento(s)`] })] })] }), (0, B.jsxs)(`div`, { className: `flex items-center gap-2.5 shrink-0`, children: [(0, B.jsx)(AqwCrestBadge, { tier: t3, equipped: false }), (0, B.jsxs)(`div`, { className: `text-xs font-mono-tabular min-w-[48px] text-right`, children: [(0, B.jsx)(`span`, { className: `text-[#e6dccb]`, children: `Pod ` }), (0, B.jsx)(`span`, { className: `text-[#78dcff] font-bold`, children: e3.power ?? 0 })] })] })] }, e3.id);
+  })] }), g2 && (0, B.jsxs)(`div`, { className: `px-3 py-2 bg-[#16120e] border-t border-[#3c3024] text-[11px] text-[#c7baa4] flex items-center justify-between gap-2`, children: [(0, B.jsx)(`span`, { children: `Clique em qualquer item ou slot equipado acima para abrir o preview fech\xE1vel. Pressione [Esc] para fechar.` }), (0, B.jsx)(`button`, { type: `button`, onClick: () => _2(false), className: `text-[#f0cf6e] hover:underline shrink-0 cursor-pointer`, children: `Ok` })] }), (0, B.jsxs)(`div`, { className: `aqw-footer`, children: [(0, B.jsxs)(`div`, { className: `aqw-foot-well`, children: [(0, B.jsx)(j, { className: `w-4 h-4 text-[#f0cf6e]` }), (0, B.jsx)(`span`, { className: `text-xs font-mono-tabular font-bold text-[#f0cf6e]`, children: (t2.gold || 0).toLocaleString(`pt-BR`) })] }), (0, B.jsxs)(`div`, { className: `aqw-foot-well text-[11px] font-mono-tabular text-[#dcd2be]`, children: [(0, B.jsxs)(`span`, { className: `flex items-center gap-1`, children: [(0, B.jsx)(we, { className: `w-3 h-3 text-[#e8b968]` }), t2.equippedWeapon.power] }), (0, B.jsx)(`span`, { className: `text-[#5c4832]`, children: `\xB7` }), (0, B.jsxs)(`span`, { className: `flex items-center gap-1`, children: [(0, B.jsx)(ye, { className: `w-3 h-3 text-[#9cc2e3]` }), w2] }), (0, B.jsx)(`span`, { className: `text-[#5c4832]`, children: `\xB7` }), (0, B.jsxs)(`span`, { className: `flex items-center gap-1`, children: [(0, B.jsx)(ne, { className: `w-3 h-3 text-[#f28b30]` }), Math.round(t2.torchFuel ?? 100), `%`] })] }), (0, B.jsx)(`button`, { type: `button`, onClick: () => _2((e3) => !e3), className: `aqw-help-btn`, "aria-label": `Ajuda do invent\xE1rio`, children: (0, B.jsx)(AqwHelpIcon, { className: `w-3.5 h-3.5` }) })] })] }) })] }) });
 }
 var Yr = 44, Xr = 0.16;
 function Zr({ touchMoveRef: e2, touchBlockRef: t2, hudPlayer: n2, contextPrompt: r2, onQuickAttack: i2, onHeavyAttack: a2, onUseClassSkill: o2, onUsePotion: s2, onJump: c2, onToggleSneakOrDive: l2, onToggleWeapon: u2, onRest: d2, onInteract: f2 }) {
@@ -10217,6 +10522,319 @@ function mi(e2, t2) {
   let n2 = [{ id: G(`shop_hp`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 4 }, { id: G(`shop_mp`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 3 }, { id: G(`shop_breath`), name: `Po\xE7\xE3o de F\xF4lego Aqu\xE1tico`, kind: `potion_breath`, description: `Permite mergulhar profundamente sem perder f\xF4lego por 60s.`, value: 52, power: 60, qty: 2 }, { id: G(`shop_lp`), name: `Gazua de Ferro`, kind: `lockpick`, description: `Abre fechaduras sem quebrar portas.`, value: 18, power: 1, qty: 4 }, { id: G(`shop_torch`), name: `\xD3leo de Tocha`, kind: `torch`, description: `Recarrega 60% da chama da sua tocha.`, value: 20, power: 60, qty: 3 }, { id: G(`shop_repair_kit`), name: `Kit de Reparo do Ferreiro`, kind: `consumable`, description: `Restaura 45 pontos de durabilidade de armas e armaduras.`, value: 65, power: 45, qty: 2 }];
   return t2 && (n2.push({ ...ni(si), id: G(`shop_wpn`), qty: 1, durability: 100, maxDurability: 100 }), n2.push({ ...ni(li), id: G(`shop_arm`), qty: 1, durability: 100, maxDurability: 100 }), n2.push({ ...ni(ci), id: G(`shop_hlm`), qty: 1, durability: 100, maxDurability: 100 }), e2 === 0 && n2.push({ ...ni(ui), id: G(`shop_amu`), qty: 1 })), n2;
 }
+function buildHogwartsCitadel(ctx) {
+  let { tiles, elevation, biomes, openDoors, rooms, interiors, torches, chests, shrines, craftingStations, harvestNodes, worldProps, extraNpcs, portals } = ctx;
+  let s2 = 0.62;
+  for (let py = 0; py <= 15; py++) {
+    for (let px = 6; px <= 58; px++) {
+      elevation[py][px] = s2;
+      biomes[py][px] = py === 0 && (px < 36 || px > 40) ? `plains` : `city`;
+      if (tiles[py][px] === 14 && py === 15) tiles[py][px] = 0;
+    }
+  }
+  let wallRect = (x0, y0, x1, y1, tile) => {
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      let edge = px === x0 || px === x1 || py === y0 || py === y1;
+      tiles[py][px] = edge ? tile : 0;
+    }
+  };
+  let castleZones = [
+    { id: `cz_precinct_base`, x: 7, y: 1, w: 51, h: 14, groundKind: `cobble`, ceilingKind: `none` },
+    { id: `cz_great_hall`, x: 9, y: 1, w: 12, h: 7, groundKind: `marble`, ceilingKind: `enchanted`, ceilHeight: 2.65 },
+    { id: `cz_gh_dais`, x: 11, y: 2, w: 8, h: 2, groundKind: `carpetRed`, ceilingKind: `enchanted`, ceilHeight: 2.65 },
+    { id: `cz_entrance_hall`, x: 21, y: 1, w: 7, h: 5, groundKind: `marble`, ceilingKind: `ashlar`, ceilHeight: 2.55 },
+    { id: `cz_eh_runner`, x: 22, y: 3, w: 5, h: 2, groundKind: `carpetRed`, ceilingKind: `ashlar`, ceilHeight: 2.55 },
+    { id: `cz_viaduct_court`, x: 9, y: 8, w: 12, h: 6, groundKind: `marble`, ceilingKind: `none` },
+    { id: `cz_transfig_court`, x: 21, y: 6, w: 7, h: 7, groundKind: `grass`, ceilingKind: `none` },
+    { id: `cz_transfig_walk`, x: 23, y: 6, w: 3, h: 7, groundKind: `marble`, ceilingKind: `none` },
+    { id: `cz_central_hall`, x: 28, y: 6, w: 9, h: 7, groundKind: `marble`, ceilingKind: `ashlar`, ceilHeight: 2.60 },
+    { id: `cz_central_pool_w`, x: 29, y: 8, w: 2, h: 3, groundKind: `water`, ceilingKind: `ashlar`, ceilHeight: 2.60 },
+    { id: `cz_central_pool_e`, x: 34, y: 8, w: 2, h: 3, groundKind: `water`, ceilingKind: `ashlar`, ceilHeight: 2.60 },
+    { id: `cz_central_runner`, x: 31, y: 6, w: 3, h: 7, groundKind: `carpetRed`, ceilingKind: `ashlar`, ceilHeight: 2.60 },
+    { id: `cz_clock_court`, x: 28, y: 13, w: 9, h: 2, groundKind: `cobble`, ceilingKind: `none` },
+    { id: `cz_quad_court`, x: 28, y: 1, w: 8, h: 5, groundKind: `grass`, ceilingKind: `none` },
+    { id: `cz_long_gallery`, x: 36, y: 1, w: 5, h: 9, groundKind: `carpetBlue`, ceilingKind: `ashlar`, ceilHeight: 2.45 },
+    { id: `cz_bell_tower_room`, x: 41, y: 5, w: 6, h: 6, groundKind: `marble`, ceilingKind: `ashlar`, ceilHeight: 2.55 },
+    { id: `cz_bell_court`, x: 37, y: 10, w: 10, h: 4, groundKind: `marble`, ceilingKind: `none` },
+    { id: `cz_herbology`, x: 42, y: 1, w: 15, h: 7, groundKind: `grass`, ceilingKind: `none` },
+    { id: `cz_herbology_walk`, x: 48, y: 2, w: 3, h: 4, groundKind: `marble`, ceilingKind: `none` },
+    { id: `cz_flying_lawn`, x: 47, y: 8, w: 10, h: 6, groundKind: `grass`, ceilingKind: `none` }
+  ];
+
+  // Outer Bailey Perimeter Walls (open at central Viaduct Entrance x:30..34, y:14 and North Exit x:37..39, y:1)
+  for (let px = 7; px <= 57; px++) {
+    if (px < 30 || px > 34) tiles[14][px] = 14;
+    if (px < 37 || px > 39) tiles[1][px] = 14;
+  }
+  for (let py = 1; py <= 14; py++) {
+    tiles[py][7] = 14;
+    tiles[py][57] = 14;
+  }
+
+  // 1. O Grande Salão (Great Hall — towering stained-glass gothic hall + high table + 4 banquet tables + floating candles)
+  wallRect(9, 1, 20, 7, 20);
+  tiles[2][9] = 21; tiles[4][9] = 22; tiles[6][9] = 23;
+  tiles[1][12] = 24; tiles[1][15] = 27; tiles[1][18] = 21;
+  tiles[3][20] = 0; tiles[4][20] = 0;
+  tiles[7][15] = 4; openDoors[`15,7`] = 0;
+  interiors.push({ x: 9, y: 1, w: 12, h: 7, doorX: 15, doorY: 7, frontDir: `S`, modelKey: `castle_great_hall`, heightScale: 9.2, tile: 20, tag: `hall`, openInPlace: true, label: `O Grande Sal\xE3o (Great Hall)` });
+  rooms.push({ id: rooms.length, x: 10, y: 2, w: 10, h: 5, cx: 15, cy: 4, doorX: 15, doorY: 7, tag: `hall`, label: `O Grande Sal\xE3o (Great Hall)` });
+  worldProps.push(
+    { id: G(`gh_high`), x: 15.0, y: 2.25, kind: `high_table`, scale: 1.15, variant: 0 },
+    { id: G(`gh_t1`), x: 12.2, y: 3.7, kind: `banquet_table`, scale: 1.0, variant: 0 },
+    { id: G(`gh_t2`), x: 17.8, y: 3.7, kind: `banquet_table`, scale: 1.0, variant: 1 },
+    { id: G(`gh_t3`), x: 12.2, y: 5.5, kind: `banquet_table`, scale: 1.0, variant: 1 },
+    { id: G(`gh_t4`), x: 17.8, y: 5.5, kind: `banquet_table`, scale: 1.0, variant: 0 },
+    { id: G(`gh_fc1`), x: 12.5, y: 3.1, kind: `floating_candles`, scale: 0.92, variant: 0 },
+    { id: G(`gh_fc2`), x: 17.5, y: 3.1, kind: `floating_candles`, scale: 0.92, variant: 1 },
+    { id: G(`gh_fc3`), x: 15.0, y: 4.8, kind: `floating_candles`, scale: 0.98, variant: 0 }
+  );
+  torches.push({ x: 10.4, y: 2.3, phase: 0.2 }, { x: 19.4, y: 2.3, phase: 1.5 }, { x: 10.4, y: 6.4, phase: 2.8 }, { x: 19.4, y: 6.4, phase: 4.0 });
+
+  // 2. Salão de Entrada & Grande Escadaria (Base)
+  wallRect(21, 1, 27, 5, 31);
+  tiles[1][23] = 28; tiles[1][25] = 28;
+  tiles[3][21] = 0; tiles[4][21] = 0;
+  tiles[3][27] = 0; tiles[4][27] = 0;
+  tiles[5][24] = 4; openDoors[`24,5`] = 0;
+  tiles[2][24] = 7;
+  portals.push({ id: `castle_to_L3`, x: 24, y: 2, name: `Grande Escadaria \xB7 Andares Intermedi\xE1rios (N\xEDvel 3)`, kingdomId: `daggerford`, theme: `castle`, castleLevel: 3, promptText: `[E] Subir pela Grande Escadaria (N\xEDvel 3)` });
+  interiors.push({ x: 21, y: 1, w: 7, h: 5, doorX: 24, doorY: 5, frontDir: `S`, modelKey: `castle_great_porch`, heightScale: 8.0, tile: 31, tag: `hall`, openInPlace: true, label: `Sal\xE3o de Entrada` });
+  rooms.push({ id: rooms.length, x: 22, y: 2, w: 5, h: 3, cx: 24, cy: 3, doorX: 24, doorY: 5, tag: `hall`, label: `Sal\xE3o de Entrada` });
+  worldProps.push(
+    { id: G(`eh_arm1`), x: 21.8, y: 2.2, kind: `armor_stand`, scale: 0.92, variant: 0 },
+    { id: G(`eh_arm2`), x: 26.2, y: 4.3, kind: `armor_stand`, scale: 0.92, variant: 1 },
+    { id: G(`eh_fc`), x: 24.0, y: 3.4, kind: `floating_candles`, scale: 0.9, variant: 1 }
+  );
+  torches.push({ x: 22.3, y: 2.3, phase: 0.9 }, { x: 26.0, y: 2.3, phase: 2.4 });
+
+  // 3. Pátio do Viaduto & Pátio de Transfiguração
+  rooms.push({ id: rooms.length, x: 9, y: 8, w: 12, h: 6, cx: 15, cy: 11, tag: `hall`, label: `P\xE1tio do Viaduto` });
+  rooms.push({ id: rooms.length, x: 21, y: 6, w: 7, h: 7, cx: 24, cy: 9, tag: `hall`, label: `P\xE1tio de Transfigura\xE7\xE3o` });
+  worldProps.push(
+    { id: G(`vc_fnt`), x: 15.0, y: 10.8, kind: `fountain`, scale: 1.32, variant: 0 },
+    { id: G(`tc_fnt`), x: 24.5, y: 9.5, kind: `fountain`, scale: 1.22, variant: 0 },
+    { id: G(`vc_lamp1`), x: 11.4, y: 9.5, kind: `lamp_post`, scale: 1.2, variant: 0 },
+    { id: G(`vc_lamp2`), x: 18.6, y: 9.5, kind: `lamp_post`, scale: 1.2, variant: 0 }
+  );
+  for (let py = 8; py <= 11; py += 3) tiles[py][21] = 30;
+  tiles[12][21] = 0; tiles[13][21] = 0; tiles[9][21] = 0; tiles[10][21] = 0;
+
+  // 4. Salão Central & Torre do Relógio (Monumental Axis x = 32, twin azure basins, 4 corner staircases, L1 & L3 portals)
+  wallRect(28, 6, 36, 12, 31);
+  tiles[6][30] = 20; tiles[6][34] = 20;
+  tiles[7][36] = 28; tiles[11][28] = 28;
+  tiles[9][28] = 0; tiles[10][28] = 0;
+  tiles[6][31] = 0; tiles[6][32] = 0; tiles[6][33] = 0;
+  tiles[9][36] = 0; tiles[10][36] = 0;
+  tiles[12][31] = 0; tiles[12][32] = 0; tiles[12][33] = 0;
+  tiles[7][29] = 7; // Dungeon Stairs Down -> Nível 1
+  tiles[7][35] = 7; // Central Hall Staircase Up -> Nível 3
+  portals.push(
+    { id: `castle_to_L1`, x: 29, y: 7, name: `Masmorras e Subsolo de Hogwarts (N\xEDvel 1)`, kingdomId: `daggerford`, theme: `castle`, castleLevel: 1, promptText: `[E] Descer \xE0s Masmorras (N\xEDvel 1)` },
+    { id: `castle_to_L3_central`, x: 35, y: 7, name: `Escadaria do Sal\xE3o Central \xB7 Andares Intermedi\xE1rios (N\xEDvel 3)`, kingdomId: `daggerford`, theme: `castle`, castleLevel: 3, promptText: `[E] Subir aos Andares Intermedi\xE1rios (N\xEDvel 3)` }
+  );
+  interiors.push({ x: 28, y: 6, w: 9, h: 7, doorX: 32, doorY: 12, frontDir: `S`, modelKey: `castle_clock_tower`, heightScale: 11.4, tile: 31, tag: `hall`, openInPlace: true, label: `Sal\xE3o Central & Torre do Rel\xF3gio` });
+  rooms.push({ id: rooms.length, x: 29, y: 7, w: 7, h: 5, cx: 32, cy: 9, doorX: 32, doorY: 12, tag: `hall`, label: `Sal\xE3o Central` });
+  rooms.push({ id: rooms.length, x: 28, y: 13, w: 9, h: 2, cx: 32, cy: 13, tag: `hall`, label: `P\xE1tio da Torre do Rel\xF3gio & Entrada do Viaduto` });
+  worldProps.push(
+    { id: G(`ch_fnt`), x: 32.5, y: 9.4, kind: `fountain`, scale: 1.32, variant: 0 },
+    { id: G(`ch_arm1`), x: 29.8, y: 11.2, kind: `armor_stand`, scale: 0.92, variant: 0 },
+    { id: G(`ch_arm2`), x: 35.2, y: 11.2, kind: `armor_stand`, scale: 0.92, variant: 1 },
+    { id: G(`ch_trp1`), x: 30.8, y: 7.5, kind: `trophy_case`, scale: 0.90, variant: 0 },
+    { id: G(`ch_trp2`), x: 34.2, y: 7.5, kind: `trophy_case`, scale: 0.90, variant: 1 },
+    { id: G(`ch_fc`), x: 32.5, y: 8.2, kind: `floating_candles`, scale: 0.95, variant: 0 }
+  );
+  torches.push({ x: 30.8, y: 12.6, phase: 0.4 }, { x: 34.2, y: 12.6, phase: 2.1 }, { x: 30.4, y: 7.4, phase: 1.3 }, { x: 34.6, y: 7.4, phase: 3.4 });
+
+  // 5. Pátio Quad & Galeria Longa & Saída Norte de Hogwarts
+  rooms.push({ id: rooms.length, x: 28, y: 1, w: 8, h: 5, cx: 32, cy: 3, tag: `hall`, label: `P\xE1tio Quad` });
+  for (let py = 2; py <= 4; py++) tiles[py][28] = py === 3 ? 0 : 30;
+  worldProps.push({ id: G(`quad_fnt`), x: 32.0, y: 3.5, kind: `fountain`, scale: 1.22, variant: 0 });
+  wallRect(36, 1, 40, 9, 28);
+  tiles[3][36] = 0; tiles[4][36] = 0;
+  tiles[7][36] = 0; tiles[11][36] = 0;
+  tiles[5][40] = 0;
+  tiles[9][38] = 4; openDoors[`38,9`] = 0;
+  tiles[1][38] = 0; tiles[1][37] = 30; tiles[1][39] = 30;
+  tiles[0][38] = 0; tiles[0][37] = 0; tiles[0][39] = 0;
+  interiors.push({ x: 36, y: 1, w: 5, h: 9, doorX: 38, doorY: 9, frontDir: `S`, modelKey: `castle_hall_wing`, heightScale: 8.8, tile: 28, tag: `hall`, openInPlace: true, label: `Galeria Longa` });
+  rooms.push({ id: rooms.length, x: 37, y: 2, w: 3, h: 7, cx: 38, cy: 5, doorX: 38, doorY: 9, tag: `hall`, label: `Galeria Longa & Sa\xEDda Norte` });
+  worldProps.push(
+    { id: G(`lg_arm1`), x: 37.5, y: 3.5, kind: `armor_stand`, scale: 0.90, variant: 0 },
+    { id: G(`lg_arm2`), x: 39.4, y: 6.8, kind: `armor_stand`, scale: 0.90, variant: 1 },
+    { id: G(`lg_trp`), x: 39.4, y: 3.5, kind: `trophy_case`, scale: 0.88, variant: 0 },
+    { id: G(`lg_fc`), x: 38.5, y: 5.2, kind: `floating_candles`, scale: 0.9, variant: 1 }
+  );
+
+  // 6. Torres Sineiras (Bell Towers Wing) & Pátio da Torre do Sino
+  wallRect(41, 5, 46, 10, 31);
+  tiles[10][43] = 4; openDoors[`43,10`] = 0;
+  tiles[8][40] = 0; tiles[8][41] = 0;
+  interiors.push({ x: 41, y: 5, w: 6, h: 6, doorX: 43, doorY: 10, frontDir: `S`, modelKey: `castle_bell_tower`, heightScale: 11.2, tile: 31, tag: `hall`, openInPlace: true, label: `Torres Sineiras` });
+  rooms.push({ id: rooms.length, x: 42, y: 6, w: 4, h: 4, cx: 43, cy: 8, doorX: 43, doorY: 10, tag: `hall`, label: `Torre do Sino` });
+  rooms.push({ id: rooms.length, x: 37, y: 10, w: 10, h: 4, cx: 41, cy: 12, tag: `hall`, label: `P\xE1tio da Torre do Sino` });
+  worldProps.push(
+    { id: G(`bell_mon1`), x: 42.6, y: 8.0, kind: `bell_monument`, scale: 1.08, variant: 0 },
+    { id: G(`bell_mon2`), x: 45.2, y: 8.0, kind: `bell_monument`, scale: 1.08, variant: 1 },
+    { id: G(`bell_fnt`), x: 40.5, y: 12.2, kind: `fountain`, scale: 1.15, variant: 0 }
+  );
+
+  // 7. Estufas de Herbologia (Cross-shaped 4-wing Iron & Glass Conservatory converging on a Central Domed Rotunda)
+  rooms.push({ id: rooms.length, x: 42, y: 1, w: 15, h: 7, cx: 49, cy: 4, tag: `shrine`, label: `Estufas de Herbologia` });
+  worldProps.push(
+    { id: G(`hb_rot_fnt`), x: 49.5, y: 4.0, kind: `fountain`, scale: 1.10, variant: 0 },
+    { id: G(`hb1`), x: 45.2, y: 4.0, kind: `herb_bed`, scale: 0.90, variant: 0 },
+    { id: G(`hb2`), x: 53.6, y: 4.0, kind: `herb_bed`, scale: 0.90, variant: 1 },
+    { id: G(`hb3`), x: 49.5, y: 2.2, kind: `herb_bed`, scale: 0.86, variant: 0 },
+    { id: G(`hb4`), x: 49.5, y: 5.9, kind: `herb_bed`, scale: 0.86, variant: 1 }
+  );
+  harvestNodes.push(
+    { id: G(`cas_hrb1`), x: 44.6, y: 4.0, name: `Erva Carmesim das Estufas`, reagentName: `Erva Carmesim`, kind: `herb`, collected: false },
+    { id: G(`cas_hrb2`), x: 49.5, y: 2.0, name: `Flor de Luar Cultivada`, reagentName: `Flor de Luar`, kind: `herb`, collected: false },
+    { id: G(`cas_hrb3`), x: 54.0, y: 4.0, name: `L\xEDrio Dourado Real`, reagentName: `L\xEDrio Dourado`, kind: `herb`, collected: false }
+  );
+  craftingStations.push({ id: G(`station_herbology`), x: 43.2, y: 3.4, name: `Bancada de Herbologia & Alquimia`, kind: `alchemy` });
+
+  // 8. Gramado da Aula de Voo
+  rooms.push({ id: rooms.length, x: 47, y: 8, w: 10, h: 6, cx: 52, cy: 11, tag: `hall`, label: `Gramado da Aula de Voo` });
+  worldProps.push(
+    { id: G(`fly_brm1`), x: 49.2, y: 11.2, kind: `broom_rack`, scale: 0.95, variant: 0 },
+    { id: G(`fly_brm2`), x: 53.0, y: 11.2, kind: `broom_rack`, scale: 0.95, variant: 1 },
+    { id: G(`fly_brm3`), x: 55.2, y: 9.8, kind: `broom_rack`, scale: 0.95, variant: 0 }
+  );
+
+  // Treasures & Altar of Hogwarts
+  chests.push(
+    { id: G(`cas_chest_gh`), x: 11.4, y: 2.2, opened: false, locked: false, gold: 85, items: [{ id: G(`cas_pot1`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 2 }] },
+    { id: G(`cas_chest_herb`), x: 55.4, y: 2.2, opened: false, locked: true, gold: 95, items: [{ id: G(`cas_lp`), name: `Gazua de Ferro`, kind: `lockpick`, description: `Abre fechaduras antigas.`, value: 18, power: 1, qty: 2 }, { id: G(`cas_reag`), name: `L\xEDrio Dourado`, kind: `reagent`, description: `Ingrediente raro de Herbologia.`, value: 22, power: 1, qty: 2 }] }
+  );
+  shrines.push({ id: G(`cas_shrine_quad`), x: 32.0, y: 2.2, name: `Fonte R\xFAnica do P\xE1tio Quad`, blessing: `mana`, used: false, corrupted: false });
+
+  // Analytical GIANT Multi-Tier 3D Castle Silhouette Structures matching Castle_ecdaaa53.jpg & Ground Blueprint
+  let castleStructures = [
+    // --- GREAT HALL MULTI-STORY UPPER TIERS, ROOF, FLECHE, GABLES & BUTTRESSES ---
+    { id: `cs_gh_upper`, kind: `box`, x0: 9.2, y0: 1.2, x1: 20.6, y1: 7.4, bz: s2, z0Off: 4.55, z1Off: 7.65, texKind: `ashlar`, windows: true, winCols: 6, winRows: [0.46] },
+    { id: `cs_gh_roof`, kind: `gable_roof`, x0: 9.0, y0: 1.0, x1: 20.8, y1: 7.6, bz: s2, z0Off: 7.65, z1Off: 10.65, axis: `x`, texKind: `slate` },
+    { id: `cs_gh_gable_e`, kind: `gable_roof`, x0: 19.6, y0: 2.0, x1: 21.4, y1: 6.4, bz: s2, z0Off: 7.65, z1Off: 10.9, axis: `y`, texKind: `slate` },
+    { id: `cs_gh_t1`, kind: `cylinder`, cx: 9.2, cy: 7.5, r: 1.02, bz: s2, z0Off: -0.2, z1Off: 6.2, texKind: `ashlar`, windows: true, winRows: [0.35, 0.7] },
+    { id: `cs_gh_t1c`, kind: `cone`, cx: 9.2, cy: 7.5, r: 1.24, bz: s2, z0Off: 6.15, z1Off: 9.2, texKind: `slate` },
+    { id: `cs_gh_t2`, kind: `cylinder`, cx: 9.2, cy: 1.2, r: 1.02, bz: s2, z0Off: -0.2, z1Off: 6.6, texKind: `ashlar`, windows: true, winRows: [0.35, 0.7] },
+    { id: `cs_gh_t2c`, kind: `cone`, cx: 9.2, cy: 1.2, r: 1.24, bz: s2, z0Off: 6.55, z1Off: 9.6, texKind: `slate` },
+    { id: `cs_gh_fleche`, kind: `cylinder`, cx: 14.8, cy: 4.3, r: 0.48, bz: s2, z0Off: 9.8, z1Off: 12.2, texKind: `ashlar` },
+    { id: `cs_gh_fleche_c`, kind: `cone`, cx: 14.8, cy: 4.3, r: 0.60, bz: s2, z0Off: 12.15, z1Off: 15.0, texKind: `slate` },
+    { id: `cs_sw_bastion`, kind: `cylinder`, cx: 7.5, cy: 14.3, r: 1.15, bz: s2, z0Off: -0.2, z1Off: 3.6, texKind: `ashlar`, corbel: true },
+    { id: `cs_sw_bastion_c`, kind: `cone`, cx: 7.5, cy: 14.3, r: 1.32, bz: s2, z0Off: 3.55, z1Off: 5.7, texKind: `slate` },
+    { id: `cs_sw_steps`, kind: `staircase_3d`, x0: 8.6, y0: 13.8, x1: 11.4, y1: 14.9, bz: s2, z0Off: -0.22, z1Off: 0.95, axis: `x`, dir: 1, steps: 9, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_cloister_gallery`, kind: `viaduct_arch`, x0: 9.5, y0: 8.4, x1: 20.6, y1: 9.1, bz: s2, z0Off: 0.0, zDeckOff: 1.85, zParaOff: 2.35, axis: `x`, spans: 6, texKind: `ashlar` },
+    { id: `cs_transfig_arcade_s`, kind: `viaduct_arch`, x0: 21.4, y0: 12.3, x1: 27.6, y1: 12.9, bz: s2, z0Off: 0.0, zDeckOff: 1.95, zParaOff: 2.45, axis: `x`, spans: 4, texKind: `ashlar` },
+    { id: `cs_ramp_step1`, kind: `crenel_wall`, x0: 8.0, y0: 14.4, x1: 16.5, y1: 15.1, bz: s2, z0Off: -0.2, z1Off: 1.55, texKind: `ashlar` },
+    { id: `cs_ramp_step2`, kind: `crenel_wall`, x0: 11.2, y0: 13.7, x1: 18.8, y1: 14.4, bz: s2, z0Off: -0.2, z1Off: 2.15, texKind: `ashlar` },
+
+    // --- GRAND STAIRCASE KEEP + UPPER ENTRANCE HALL + TWIN INTERIOR GRAND STAIRCASES + 4 BARTIZANS ---
+    { id: `cs_eh_upper`, kind: `box`, x0: 21.2, y0: 1.2, x1: 27.4, y1: 5.6, bz: s2, z0Off: 4.55, z1Off: 7.9, texKind: `ashlar`, windows: true, winCols: 4, winRows: [0.48] },
+    { id: `cs_eh_roof`, kind: `gable_roof`, x0: 21.0, y0: 1.0, x1: 27.6, y1: 5.8, bz: s2, z0Off: 7.9, z1Off: 10.8, axis: `y`, texKind: `slate` },
+    { id: `cs_eh_stair_w`, kind: `staircase_3d`, x0: 21.5, y0: 1.6, x1: 22.8, y1: 4.2, bz: s2, z0Off: 0.0, z1Off: 2.6, axis: `y`, dir: -1, steps: 10, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_eh_stair_e`, kind: `staircase_3d`, x0: 25.4, y0: 1.6, x1: 26.7, y1: 4.2, bz: s2, z0Off: 0.0, z1Off: 2.6, axis: `y`, dir: -1, steps: 10, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_keep_body`, kind: `cylinder`, cx: 24.0, cy: 3.2, r: 2.95, bz: s2, z0Off: -0.2, z1Off: 9.2, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.18, 0.36, 0.54, 0.72, 0.88] },
+    { id: `cs_keep_cone`, kind: `cone`, cx: 24.0, cy: 3.2, r: 3.28, bz: s2, z0Off: 9.1, z1Off: 17.2, texKind: `slate`, hasDormers: true },
+    { id: `cs_keep_b1`, kind: `cylinder`, cx: 21.1, cy: 1.7, r: 0.78, bz: s2, z0Off: 4.5, z1Off: 10.4, texKind: `ashlar`, corbel: true },
+    { id: `cs_keep_b1c`, kind: `cone`, cx: 21.1, cy: 1.7, r: 0.94, bz: s2, z0Off: 10.35, z1Off: 12.8, texKind: `slate` },
+    { id: `cs_keep_b2`, kind: `cylinder`, cx: 26.8, cy: 1.7, r: 0.78, bz: s2, z0Off: 4.5, z1Off: 10.4, texKind: `ashlar`, corbel: true },
+    { id: `cs_keep_b2c`, kind: `cone`, cx: 26.8, cy: 1.7, r: 0.94, bz: s2, z0Off: 10.35, z1Off: 12.8, texKind: `slate` },
+    { id: `cs_keep_b3`, kind: `cylinder`, cx: 21.4, cy: 4.9, r: 0.68, bz: s2, z0Off: 5.2, z1Off: 9.8, texKind: `ashlar`, corbel: true },
+    { id: `cs_keep_b3c`, kind: `cone`, cx: 21.4, cy: 4.9, r: 0.82, bz: s2, z0Off: 9.75, z1Off: 11.9, texKind: `slate` },
+
+    // --- CENTRAL HALL MULTI-STORY + CLOCK TOWER + CENTRAL HIGH SPIRE + 4 CORNER STAIRCASES ---
+    { id: `cs_ch_upper`, kind: `box`, x0: 28.4, y0: 6.4, x1: 36.2, y1: 12.2, bz: s2, z0Off: 4.65, z1Off: 8.6, texKind: `ashlar`, windows: true, winCols: 5, winRows: [0.35, 0.74] },
+    { id: `cs_ch_roof`, kind: `gable_roof`, x0: 28.2, y0: 6.2, x1: 36.4, y1: 12.4, bz: s2, z0Off: 8.6, z1Off: 11.4, axis: `x`, texKind: `slate` },
+    { id: `cs_ch_st_nw`, kind: `staircase_3d`, x0: 29.1, y0: 6.6, x1: 30.6, y1: 7.7, bz: s2, z0Off: 0.0, z1Off: 1.8, axis: `x`, dir: 1, steps: 8, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_ch_st_ne`, kind: `staircase_3d`, x0: 34.0, y0: 6.6, x1: 35.6, y1: 7.7, bz: s2, z0Off: 0.0, z1Off: 1.8, axis: `x`, dir: -1, steps: 8, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_ch_st_sw`, kind: `staircase_3d`, x0: 29.1, y0: 10.9, x1: 30.6, y1: 12.0, bz: s2, z0Off: 0.0, z1Off: 1.8, axis: `x`, dir: 1, steps: 8, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_ch_st_se`, kind: `staircase_3d`, x0: 34.0, y0: 10.9, x1: 35.6, y1: 12.0, bz: s2, z0Off: 0.0, z1Off: 1.8, axis: `x`, dir: -1, steps: 8, hasBalustrade: true, texKind: `ashlar` },
+    { id: `cs_clk_box`, kind: `box`, x0: 30.6, y0: 8.85, x1: 34.4, y1: 11.8, bz: s2, z0Off: 8.4, z1Off: 13.8, texKind: `ashlar`, hasClock: true, frontAxis: `x` },
+    { id: `cs_clk_roof`, kind: `gable_roof`, x0: 30.4, y0: 8.65, x1: 34.6, y1: 12.0, bz: s2, z0Off: 13.8, z1Off: 17.0, axis: `y`, texKind: `slate`, hasGableWindow: true },
+    { id: `cs_clk_p1`, kind: `cylinder`, cx: 30.55, cy: 11.75, r: 0.34, bz: s2, z0Off: 8.4, z1Off: 14.3, texKind: `ashlar`, corbel: true },
+    { id: `cs_clk_p1c`, kind: `cone`, cx: 30.55, cy: 11.75, r: 0.44, bz: s2, z0Off: 14.25, z1Off: 16.4, texKind: `slate` },
+    { id: `cs_clk_p2`, kind: `cylinder`, cx: 34.45, cy: 11.75, r: 0.34, bz: s2, z0Off: 8.4, z1Off: 14.3, texKind: `ashlar`, corbel: true },
+    { id: `cs_clk_p2c`, kind: `cone`, cx: 34.45, cy: 11.75, r: 0.44, bz: s2, z0Off: 14.25, z1Off: 16.4, texKind: `slate` },
+    { id: `cs_clk_fin_c`, kind: `cone`, cx: 32.5, cy: 10.4, r: 0.34, bz: s2, z0Off: 16.4, z1Off: 18.8, texKind: `slate` },
+    { id: `cs_main_spire_b`, kind: `cylinder`, cx: 34.2, cy: 5.6, r: 1.42, bz: s2, z0Off: -0.2, z1Off: 12.6, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.22, 0.44, 0.66, 0.86] },
+    { id: `cs_main_spire_c`, kind: `cone`, cx: 34.2, cy: 5.6, r: 1.66, bz: s2, z0Off: 12.5, z1Off: 18.4, texKind: `slate`, hasDormers: true },
+    { id: `cs_via_t1`, kind: `cylinder`, cx: 28.4, cy: 12.6, r: 1.05, bz: s2, z0Off: -0.2, z1Off: 7.8, texKind: `ashlar`, windows: true, corbel: true },
+    { id: `cs_via_t1c`, kind: `cone`, cx: 28.4, cy: 12.6, r: 1.26, bz: s2, z0Off: 7.75, z1Off: 11.2, texKind: `slate` },
+    { id: `cs_via_t2`, kind: `cylinder`, cx: 36.6, cy: 12.6, r: 1.05, bz: s2, z0Off: -0.2, z1Off: 7.8, texKind: `ashlar`, windows: true, corbel: true },
+    { id: `cs_via_t2c`, kind: `cone`, cx: 36.6, cy: 12.6, r: 1.26, bz: s2, z0Off: 7.75, z1Off: 11.2, texKind: `slate` },
+    { id: `cs_viaduct_steps`, kind: `staircase_3d`, x0: 30.8, y0: 13.9, x1: 34.2, y1: 15.2, bz: s2, z0Off: -0.18, z1Off: 0.36, axis: `y`, dir: -1, steps: 6, hasBalustrade: true, texKind: `ashlar` },
+
+    // --- GRAND ARCHED VIADUCT BRIDGES & WEST TOWER ---
+    { id: `cs_viaduct_w`, kind: `viaduct_arch`, x0: 19.0, y0: 13.0, x1: 28.0, y1: 13.9, bz: s2, z0Off: -0.1, zDeckOff: 1.15, zParaOff: 1.65, axis: `x`, spans: 5, texKind: `ashlar` },
+    { id: `cs_viaduct_e`, kind: `viaduct_arch`, x0: 37.0, y0: 13.0, x1: 45.2, y1: 13.9, bz: s2, z0Off: -0.1, zDeckOff: 1.15, zParaOff: 1.65, axis: `x`, spans: 4, texKind: `ashlar` },
+    { id: `cs_west_tower`, kind: `cylinder`, cx: 19.6, cy: 11.8, r: 1.12, bz: s2, z0Off: -0.2, z1Off: 8.6, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.25, 0.52, 0.78] },
+    { id: `cs_west_tower_c`, kind: `cone`, cx: 19.6, cy: 11.8, r: 1.34, bz: s2, z0Off: 8.55, z1Off: 12.6, texKind: `slate`, hasDormers: true },
+
+    // --- LONG GALLERY UPPER TIER + RAVENCLAW & GRYFFINDOR TOWERS + TWIN BELL TOWERS + ASTRONOMY ---
+    { id: `cs_lg_upper`, kind: `box`, x0: 36.2, y0: 1.2, x1: 40.4, y1: 9.2, bz: s2, z0Off: 4.55, z1Off: 7.45, texKind: `ashlar`, windows: true, winCols: 5, winRows: [0.46] },
+    { id: `cs_lg_roof`, kind: `gable_roof`, x0: 36.0, y0: 1.0, x1: 40.6, y1: 9.4, bz: s2, z0Off: 7.45, z1Off: 10.2, axis: `y`, texKind: `slate` },
+    { id: `cs_raven_t`, kind: `cylinder`, cx: 38.4, cy: 2.2, r: 1.12, bz: s2, z0Off: -0.2, z1Off: 10.6, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.22, 0.48, 0.74] },
+    { id: `cs_raven_tc`, kind: `cone`, cx: 38.4, cy: 2.2, r: 1.36, bz: s2, z0Off: 10.55, z1Off: 15.2, texKind: `slate`, hasDormers: true },
+    { id: `cs_gryff_t`, kind: `cylinder`, cx: 45.6, cy: 2.8, r: 1.12, bz: s2, z0Off: -0.2, z1Off: 10.4, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.22, 0.48, 0.74] },
+    { id: `cs_gryff_tc`, kind: `cone`, cx: 45.6, cy: 2.8, r: 1.36, bz: s2, z0Off: 10.35, z1Off: 14.9, texKind: `slate`, hasDormers: true },
+    { id: `cs_bell_upper`, kind: `box`, x0: 41.2, y0: 5.2, x1: 46.6, y1: 10.2, bz: s2, z0Off: 4.6, z1Off: 8.2, texKind: `ashlar`, windows: true, winCols: 3, winRows: [0.45] },
+    { id: `cs_bell_t1`, kind: `cylinder`, cx: 41.6, cy: 6.2, r: 1.18, bz: s2, z0Off: -0.2, z1Off: 10.6, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.24, 0.50, 0.78] },
+    { id: `cs_bell_t1c`, kind: `cone`, cx: 41.6, cy: 6.2, r: 1.42, bz: s2, z0Off: 10.55, z1Off: 15.6, texKind: `slate`, hasDormers: true },
+    { id: `cs_bell_t2`, kind: `cylinder`, cx: 46.2, cy: 6.2, r: 1.18, bz: s2, z0Off: -0.2, z1Off: 10.6, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.24, 0.50, 0.78] },
+    { id: `cs_bell_t2c`, kind: `cone`, cx: 46.2, cy: 6.2, r: 1.42, bz: s2, z0Off: 10.55, z1Off: 15.6, texKind: `slate`, hasDormers: true },
+    { id: `cs_astro_t`, kind: `cylinder`, cx: 28.8, cy: 2.0, r: 1.32, bz: s2, z0Off: -0.2, z1Off: 10.2, texKind: `ashlar`, windows: true, corbel: true, winRows: [0.24, 0.52, 0.78] },
+    { id: `cs_astro_tc`, kind: `cone`, cx: 28.8, cy: 2.0, r: 1.56, bz: s2, z0Off: 10.15, z1Off: 14.6, texKind: `slate`, hasDormers: true },
+
+    // Overhead Masonry Archway Lintels (ground remains open & walkable)
+    { id: `cs_arch_viaduct`, kind: `box`, x0: 30.8, y0: 12.0, x1: 34.2, y1: 13.0, bz: s2, z0Off: 1.52, z1Off: 5.8, texKind: `ashlar` },
+    { id: `cs_arch_quad`, kind: `box`, x0: 30.8, y0: 6.0, x1: 34.2, y1: 7.0, bz: s2, z0Off: 1.52, z1Off: 5.0, texKind: `ashlar` },
+    { id: `cs_arch_gh`, kind: `box`, x0: 19.8, y0: 3.0, x1: 22.0, y1: 5.0, bz: s2, z0Off: 1.52, z1Off: 5.0, texKind: `ashlar` },
+
+    // --- HERBOLOGY CROSS-SHAPED GLASS CONSERVATORY + CENTRAL DOMED ROTUNDA (matching Ground Blueprint) ---
+    { id: `cs_gh_n`, kind: `greenhouse`, x0: 47.0, y0: 1.4, x1: 52.0, y1: 2.8, bz: s2, z0Off: 0.0, z1Off: 1.42, texKind: `greenhouse` },
+    { id: `cs_gh_nr`, kind: `gable_roof`, x0: 46.9, y0: 1.3, x1: 52.1, y1: 2.9, bz: s2, z0Off: 1.42, z1Off: 2.25, axis: `x`, texKind: `greenhouse` },
+    { id: `cs_gh_s`, kind: `greenhouse`, x0: 47.0, y0: 5.2, x1: 52.0, y1: 6.6, bz: s2, z0Off: 0.0, z1Off: 1.42, texKind: `greenhouse` },
+    { id: `cs_gh_sr`, kind: `gable_roof`, x0: 46.9, y0: 5.1, x1: 52.1, y1: 6.7, bz: s2, z0Off: 1.42, z1Off: 2.25, axis: `x`, texKind: `greenhouse` },
+    { id: `cs_gh_w`, kind: `greenhouse`, x0: 43.4, y0: 2.9, x1: 47.2, y1: 5.1, bz: s2, z0Off: 0.0, z1Off: 1.42, texKind: `greenhouse` },
+    { id: `cs_gh_wr`, kind: `gable_roof`, x0: 43.3, y0: 2.8, x1: 47.3, y1: 5.2, bz: s2, z0Off: 1.42, z1Off: 2.25, axis: `y`, texKind: `greenhouse` },
+    { id: `cs_gh_e`, kind: `greenhouse`, x0: 51.8, y0: 2.9, x1: 55.6, y1: 5.1, bz: s2, z0Off: 0.0, z1Off: 1.42, texKind: `greenhouse` },
+    { id: `cs_gh_er`, kind: `gable_roof`, x0: 51.7, y0: 2.8, x1: 55.7, y1: 5.2, bz: s2, z0Off: 1.42, z1Off: 2.25, axis: `y`, texKind: `greenhouse` },
+    { id: `cs_gh_dome`, kind: `dome`, cx: 49.5, cy: 4.0, r: 2.08, bz: s2, z0Off: 1.38, z1Off: 3.46, texKind: `greenhouse` },
+
+    // --- CRENELATED OUTER BAILEY PARAPETS & EAST CORNER BASTION ---
+    { id: `cs_wall_s_w`, kind: `crenel_wall`, x0: 7.4, y0: 14.1, x1: 30.8, y1: 14.9, bz: s2, z0Off: -0.1, z1Off: 2.65, texKind: `ashlar` },
+    { id: `cs_wall_s_e`, kind: `crenel_wall`, x0: 34.2, y0: 14.1, x1: 57.6, y1: 14.9, bz: s2, z0Off: -0.1, z1Off: 2.65, texKind: `ashlar` },
+    { id: `cs_wall_e`, kind: `crenel_wall`, x0: 57.0, y0: 1.1, x1: 57.8, y1: 14.9, bz: s2, z0Off: -0.1, z1Off: 2.65, texKind: `ashlar` },
+    { id: `cs_wall_w`, kind: `crenel_wall`, x0: 7.1, y0: 1.1, x1: 7.9, y1: 14.9, bz: s2, z0Off: -0.1, z1Off: 2.65, texKind: `ashlar` },
+    { id: `cs_east_t`, kind: `cylinder`, cx: 57.0, cy: 14.4, r: 1.05, bz: s2, z0Off: -0.2, z1Off: 4.4, texKind: `ashlar`, corbel: true },
+    { id: `cs_east_tc`, kind: `cone`, cx: 57.0, cy: 14.4, r: 1.25, bz: s2, z0Off: 4.35, z1Off: 6.7, texKind: `slate` }
+  ];
+
+  // Castle Professors & Caretaker NPCs
+  let castleNpcs = [
+    { name: `Professora Pomona Sprout`, title: `Mestra de Herbologia \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `emerald`, x: 43.8, y: 5.4, bounds: { minX: 42.5, maxX: 55.0, minY: 1.5, maxY: 6.8 }, greeting: `Bem-vindo \xE0s Estufas de Herbologia! Cuide das mandr\xE1goras e colha ervas m\xE1gicas para nossas po\xE7\xF5es.`, trainSkill: `alchemy`, shopFull: false },
+    { name: `Instrutora Rolanda Hooch`, title: `Instrutora de Voo \xB7 Hogwarts`, faction: `ordem_vigilia`, temperament: `nobre`, spriteKind: `warrior`, palette: `gold`, x: 51.2, y: 10.2, bounds: { minX: 47.5, maxX: 56.0, minY: 8.2, maxY: 13.2 }, greeting: `Mantenha os olhos no pomo e a postura firme! Aqui no Gramado de Voo treinamos os melhores bruxos.`, trainSkill: `acrobatics`, shopFull: false },
+    { name: `R\xFAbeo Hagrid`, title: `Guardi\xE3o das Chaves e Terras \xB7 Hogwarts`, faction: `ordem_vigilia`, temperament: `nobre`, spriteKind: `blacksmith`, palette: `crimson`, x: 23.2, y: 8.5, bounds: { minX: 21.2, maxX: 27.2, minY: 6.2, maxY: 12.2 }, greeting: `Ol\xE1! Se quiser explorar as Masmorras, des\xE7a pela escada do Sal\xE3o Central. Para a Biblioteca ou a Sala do Diretor, suba pela Grande Escadaria no Sal\xE3o de Entrada ou no Sal\xE3o Central!`, trainSkill: `athletics`, shopFull: true }
+  ];
+  for (let cn of castleNpcs) {
+    extraNpcs.push({
+      id: G(`castle_npc`), name: cn.name, title: cn.title, faction: cn.faction, temperament: cn.temperament,
+      spriteKind: cn.spriteKind, palette: cn.palette, homeBounds: cn.bounds,
+      x: cn.x, y: cn.y, homeX: cn.x, homeY: cn.y, facingAngle: Math.PI * 0.5, wanderTimer: 2, wanderAngle: 0, isMoving: false,
+      hp: 150, maxHp: 150, disposition: 68, hostile: false, dead: false, anim: `IDLE`, animTimer: 0,
+      greeting: cn.greeting, rumor: `Os 4 andares do Castelo de Hogwarts guardam sal\xF5es comuns, estufas, a Biblioteca Reservada e a misteriosa Sala Precisa.`,
+      secretHint: `Suba pela Grande Escadaria (24, 2) no Sal\xE3o de Entrada ou (35, 7) no Sal\xE3o Central, ou des\xE7a \xE0s Masmorras em (29, 7)!`,
+      secretTarget: { x: 24, y: 2, label: `Grande Escadaria de Hogwarts` },
+      trainSkill: cn.trainSkill, trainCost: 40, shopItems: mi(0, cn.shopFull),
+      appearance: { hairColor: `#3a2618`, skinTone: `#e8c3a5`, scale: 0.94, role: cn.title },
+      memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` }
+    });
+  }
+  return { castleStructures, castleZones };
+}
 function hi(e2 = []) {
   let t2 = 0.28, n2 = Math.floor(Math.random() * 9e3) + 1e3, r2 = Array.from({ length: 64 }, () => Array(64).fill(0)), i2 = Array.from({ length: 64 }, () => Array(64).fill(false)), a2 = Array.from({ length: 64 }, () => Array(64).fill(0.55)), o2 = Array.from({ length: 64 }, () => Array(64).fill(`plains`)), s2 = 0.62;
   for (let e3 = 0; e3 < 64; e3++) for (let t3 = 0; t3 < 64; t3++) {
@@ -10248,14 +10866,14 @@ function hi(e2 = []) {
   for (let e3 = 0; e3 < 2; e3++) {
     let t3 = a2.map((e4) => [...e4]);
     for (let n3 = 1; n3 < 63; n3++) for (let r3 = 1; r3 < 63; r3++) {
-      if (r3 >= 16 && r3 <= 48 && n3 >= 16 && n3 <= 48) continue;
+      if (r3 >= 13 && r3 <= 51 && n3 >= 15 && n3 <= 48) continue;
       let i3 = t3[n3][r3] > 1.75 && e3 === 1 ? 8 : 4, o3 = (t3[n3][r3] * i3 + t3[n3 - 1][r3] + t3[n3 + 1][r3] + t3[n3][r3 - 1] + t3[n3][r3 + 1]) / (i3 + 4);
       a2[n3][r3] = Number(o3.toFixed(3));
     }
   }
   for (let e3 = 0; e3 < 64; e3++) for (let r3 = 0; r3 < 64; r3++) {
-    let i3 = a2[e3][r3], s3 = Math.abs(r3 - 32) <= 1 && e3 >= 11 && e3 <= 54 || Math.abs(e3 - 32) <= 1 && r3 >= 10 && r3 <= 54;
-    if (r3 >= 16 && r3 <= 48 && e3 >= 16 && e3 <= 48) o2[e3][r3] = `city`;
+    let i3 = a2[e3][r3], s3 = Math.abs(r3 - 32) <= 1 && e3 >= 4 && e3 <= 54 || Math.abs(e3 - 32) <= 1 && r3 >= 10 && r3 <= 54;
+    if (r3 >= 13 && r3 <= 51 && e3 >= 15 && e3 <= 48 || r3 >= 6 && r3 <= 58 && e3 >= 1 && e3 <= 15 || r3 >= 5 && r3 <= 12 && e3 >= 31 && e3 <= 33) o2[e3][r3] = r3 <= 12 && e3 >= 31 ? `plains` : `city`, a2[e3][r3] = s2;
     else if (i3 < t2) o2[e3][r3] = `water`;
     else if (i3 >= 1.65) o2[e3][r3] = `mountain`;
     else if (i3 >= 0.92) o2[e3][r3] = `hills`;
@@ -10264,62 +10882,96 @@ function hi(e2 = []) {
       o2[e3][r3] = !s3 && t3 > 0.47 ? `forest` : `plains`;
     }
   }
-  for (let e3 = 16; e3 <= 48; e3++) for (let t3 = 16; t3 <= 48; t3++) t3 !== 16 && t3 !== 48 && e3 !== 16 && e3 !== 48 || t3 >= 31 && t3 <= 33 && (e3 === 16 || e3 === 48) || e3 >= 31 && e3 <= 33 && (t3 === 16 || t3 === 48) || (r2[e3][t3] = 12);
+  for (let e3 = 16; e3 <= 48; e3++) for (let t3 = 13; t3 <= 51; t3++) t3 !== 13 && t3 !== 51 && e3 !== 48 || t3 >= 31 && t3 <= 33 && e3 === 48 || e3 >= 31 && e3 <= 33 && (t3 === 13 || t3 === 51) || (r2[e3][t3] = 14);
   let c2 = [
-    { x: 18, y: 18, w: 5, h: 5, doorX: 20, doorY: 22, tile: 11, tag: `vault`, label: `Guilda & Emp\xF3rio de Iliac` },
-    { x: 25, y: 18, w: 5, h: 5, doorX: 27, doorY: 22, tile: 10, tag: `hall`, label: `Casa do Escriba Aldous` },
-    { x: 18, y: 25, w: 5, h: 4, doorX: 20, doorY: 28, tile: 10, tag: `hall`, label: `Casa da Costureira Berta` },
-    { x: 25, y: 25, w: 5, h: 4, doorX: 29, doorY: 27, tile: 10, tag: `hall`, label: `Casa do Lavrador Alden` },
-    { x: 35, y: 18, w: 5, h: 5, doorX: 37, doorY: 22, tile: 11, tag: `barracks`, label: `Forja de Mestre Gorin` },
-    { x: 42, y: 18, w: 5, h: 5, doorX: 44, doorY: 22, tile: 10, tag: `hall`, label: `Casa do Ca\xE7ador Doran` },
-    { x: 35, y: 25, w: 5, h: 4, doorX: 35, doorY: 27, tile: 11, tag: `shrine`, label: `Torre Arcana de Mestre Varis` },
-    { x: 42, y: 25, w: 5, h: 4, doorX: 44, doorY: 28, tile: 10, tag: `hall`, label: `Resid\xEAncia de Lady Genevieve` },
-    { x: 18, y: 36, w: 5, h: 5, doorX: 22, doorY: 38, tile: 11, tag: `hall`, label: `Taverna A Caneca Dourada` },
-    { x: 25, y: 36, w: 5, h: 5, doorX: 29, doorY: 38, tile: 2, tag: `shrine`, label: `Templo de Stendarr` },
-    { x: 21, y: 43, w: 5, h: 4, doorX: 23, doorY: 43, tile: 10, tag: `hall`, label: `Casa do Pescador Mirto` },
-    { x: 35, y: 36, w: 5, h: 5, doorX: 35, doorY: 38, tile: 11, tag: `shrine`, label: `Botic\xE1rio & Alquimia Real` },
-    { x: 35, y: 43, w: 5, h: 4, doorX: 37, doorY: 43, tile: 10, tag: `hall`, label: `Casa de Marta` },
-    { x: 42, y: 36, w: 5, h: 5, doorX: 44, doorY: 40, tile: 11, tag: `hall`, label: `Casa do Bardo Brom` }
+    { x: 15, y: 17, w: 5, h: 6, doorX: 17, doorY: 22, frontDir: `S`, modelKey: `manor`, heightScale: 5.35, tile: 11, tag: `vault`, label: `Guilda & Emp\xF3rio de Iliac`, div: { axis: `y`, pos: 3, doorPos: 2, backLabel: `Cofre & Arquivo da Guilda` } },
+    { x: 24, y: 17, w: 4, h: 4, doorX: 26, doorY: 20, frontDir: `S`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa do Escriba Aldous` },
+    { x: 15, y: 25, w: 4, h: 4, doorX: 17, doorY: 28, frontDir: `S`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa da Costureira Berta` },
+    { x: 22, y: 24, w: 4, h: 4, doorX: 25, doorY: 26, frontDir: `E`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa do Lavrador Alden` },
+    { x: 35, y: 17, w: 5, h: 6, doorX: 36, doorY: 22, frontDir: `S`, modelKey: `forge`, heightScale: 5.35, tile: 11, tag: `barracks`, label: `Forja de Mestre Gorin`, div: { axis: `y`, pos: 3, doorPos: 2, backLabel: `Dep\xF3sito da Forja` } },
+    { x: 44, y: 17, w: 4, h: 4, doorX: 46, doorY: 20, frontDir: `S`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa do Ca\xE7ador Doran` },
+    { x: 36, y: 25, w: 5, h: 5, doorX: 36, doorY: 27, frontDir: `W`, modelKey: `alchemist`, heightScale: 5.25, tile: 11, tag: `shrine`, label: `Torre Arcana de Mestre Varis`, div: { axis: `x`, pos: 2, doorPos: 2, backLabel: `Biblioteca de Tomos` } },
+    { x: 45, y: 24, w: 5, h: 5, doorX: 47, doorY: 28, frontDir: `S`, modelKey: `manor`, heightScale: 5.25, tile: 11, tag: `hall`, label: `Resid\xEAncia de Lady Genevieve`, div: { axis: `y`, pos: 2, doorPos: 2, backLabel: `Aposentos da Dama` } },
+    { x: 15, y: 35, w: 5, h: 6, doorX: 17, doorY: 40, frontDir: `S`, modelKey: `tavern`, heightScale: 5.35, tile: 11, tag: `hall`, label: `Taverna A Caneca Dourada`, div: { axis: `y`, pos: 3, doorPos: 2, backLabel: `Despensa da Taverna` } },
+    { x: 24, y: 35, w: 5, h: 6, doorX: 28, doorY: 37, frontDir: `E`, modelKey: `temple`, heightScale: 5.95, tile: 2, tag: `shrine`, label: `Templo de Stendarr`, div: { axis: `x`, pos: 2, doorPos: 2, backLabel: `Sacristia de Stendarr` } },
+    { x: 16, y: 43, w: 4, h: 4, doorX: 18, doorY: 43, frontDir: `N`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa do Pescador Mirto` },
+    { x: 35, y: 35, w: 5, h: 5, doorX: 35, doorY: 37, frontDir: `W`, modelKey: `alchemist`, heightScale: 5.25, tile: 11, tag: `shrine`, label: `Botic\xE1rio & Alquimia Real`, div: { axis: `x`, pos: 2, doorPos: 2, backLabel: `Herb\xE1rio & Frascos` } },
+    { x: 36, y: 42, w: 4, h: 4, doorX: 38, doorY: 42, frontDir: `N`, modelKey: `cottage`, heightScale: 4.90, tile: 10, tag: `hall`, label: `Casa de Marta` },
+    { x: 44, y: 35, w: 5, h: 5, doorX: 46, doorY: 39, frontDir: `S`, modelKey: `manor`, heightScale: 5.25, tile: 11, tag: `hall`, label: `Casa do Bardo Brom`, div: { axis: `y`, pos: 2, doorPos: 2, backLabel: `Recanto do Bardo` } }
   ], l2 = {}, u2 = [{ id: 0, x: 29, y: 29, w: 7, h: 7, cx: 32, cy: 32, tag: `hall`, label: `Pra\xE7a Central de Daggerford` }], d2 = [];
   let g2 = [
     { x: 30.5, y: 29.5, phase: 0.2 }, { x: 34.5, y: 29.5, phase: 1.4 },
     { x: 30.5, y: 35.5, phase: 2.5 }, { x: 34.5, y: 35.5, phase: 3.8 },
-    { x: 31.2, y: 17.5, phase: 0.9 }, { x: 33.8, y: 17.5, phase: 4.1 },
-    { x: 31.2, y: 14.2, phase: 1.7 }, { x: 33.8, y: 14.2, phase: 3.1 }
+    { x: 31.2, y: 16.5, phase: 0.9 }, { x: 33.8, y: 16.5, phase: 4.1 },
+    { x: 31.2, y: 13.8, phase: 1.7 }, { x: 33.8, y: 13.8, phase: 3.1 },
+    { x: 31.2, y: 47.4, phase: 0.5 }, { x: 33.8, y: 47.4, phase: 2.3 },
+    { x: 31.2, y: 49.6, phase: 3.6 }, { x: 33.8, y: 49.6, phase: 1.1 },
+    { x: 14.4, y: 31.2, phase: 2.8 }, { x: 14.4, y: 33.8, phase: 4.4 },
+    { x: 12.4, y: 31.2, phase: 0.7 }, { x: 12.4, y: 33.8, phase: 3.3 },
+    { x: 50.6, y: 31.2, phase: 1.9 }, { x: 50.6, y: 33.8, phase: 4.7 },
+    { x: 52.6, y: 31.2, phase: 2.4 }, { x: 52.6, y: 33.8, phase: 0.3 }
   ];
   c2.forEach((e3, t3) => {
-    d2.push({ x: e3.x, y: e3.y, w: e3.w, h: e3.h });
+    d2.push({ x: e3.x, y: e3.y, w: e3.w, h: e3.h, modelKey: e3.modelKey, frontDir: e3.frontDir, heightScale: e3.heightScale, doorX: e3.doorX, doorY: e3.doorY, label: e3.label });
     for (let t4 = e3.y; t4 < e3.y + e3.h; t4++) for (let n3 = e3.x; n3 < e3.x + e3.w; n3++) {
       let i3 = n3 === e3.x || n3 === e3.x + e3.w - 1 || t4 === e3.y || t4 === e3.y + e3.h - 1;
       r2[t4][n3] = i3 ? e3.tile : 0, a2[t4][n3] = s2;
     }
     r2[e3.doorY][e3.doorX] = 4, l2[`${e3.doorX},${e3.doorY}`] = 0;
-    u2.push({ id: t3 + 1, x: e3.x + 1, y: e3.y + 1, w: e3.w - 2, h: e3.h - 2, cx: Math.floor(e3.x + e3.w / 2), cy: Math.floor(e3.y + e3.h / 2), doorX: e3.doorX, doorY: e3.doorY, tag: e3.tag, label: e3.label });
-    g2.push({ x: e3.x + 1.35, y: e3.y + 1.35, phase: (t3 * 0.7) % 6 });
+    if (e3.div) {
+      if (e3.div.axis === `y`) {
+        let dy = e3.y + e3.div.pos, dxDoor = e3.x + e3.div.doorPos;
+        for (let nx = e3.x + 1; nx < e3.x + e3.w - 1; nx++) r2[dy][nx] = nx === dxDoor ? 4 : 13;
+        l2[`${dxDoor},${dy}`] = 1;
+        u2.push({ id: u2.length, x: e3.x + 1, y: e3.y + 1, w: e3.w - 2, h: e3.div.pos - 1, cx: Math.floor(e3.x + e3.w / 2), cy: e3.y + Math.max(1, Math.floor(e3.div.pos / 2)), doorX: dxDoor, doorY: dy, tag: e3.tag, label: `${e3.label} \xB7 ${e3.div.backLabel}` });
+        u2.push({ id: u2.length, x: e3.x + 1, y: dy + 1, w: e3.w - 2, h: e3.h - e3.div.pos - 2, cx: Math.floor(e3.x + e3.w / 2), cy: dy + 1, doorX: e3.doorX, doorY: e3.doorY, tag: e3.tag, label: e3.label });
+        g2.push({ x: e3.x + 1.5, y: e3.y + 1.5, phase: (t3 * 0.7) % 6 }, { x: e3.x + e3.w - 1.5, y: dy + 1.3, phase: (t3 * 1.1) % 6 });
+      } else {
+        let dx = e3.x + e3.div.pos, dyDoor = e3.y + e3.div.doorPos;
+        for (let ny = e3.y + 1; ny < e3.y + e3.h - 1; ny++) r2[ny][dx] = ny === dyDoor ? 4 : 13;
+        l2[`${dx},${dyDoor}`] = 1;
+        let frontLeft = e3.frontDir === `W`;
+        u2.push({ id: u2.length, x: e3.x + 1, y: e3.y + 1, w: e3.div.pos - 1, h: e3.h - 2, cx: e3.x + 1, cy: Math.floor(e3.y + e3.h / 2), doorX: frontLeft ? e3.doorX : dx, doorY: frontLeft ? e3.doorY : dyDoor, tag: e3.tag, label: frontLeft ? e3.label : `${e3.label} \xB7 ${e3.div.backLabel}` });
+        u2.push({ id: u2.length, x: dx + 1, y: e3.y + 1, w: e3.w - e3.div.pos - 2, h: e3.h - 2, cx: dx + 1, cy: Math.floor(e3.y + e3.h / 2), doorX: frontLeft ? dx : e3.doorX, doorY: frontLeft ? dyDoor : e3.doorY, tag: e3.tag, label: frontLeft ? `${e3.label} \xB7 ${e3.div.backLabel}` : e3.label });
+        g2.push({ x: e3.x + 1.4, y: e3.y + 1.5, phase: (t3 * 0.7) % 6 }, { x: dx + 1.3, y: e3.y + e3.h - 1.5, phase: (t3 * 1.1) % 6 });
+      }
+    } else {
+      u2.push({ id: u2.length, x: e3.x + 1, y: e3.y + 1, w: e3.w - 2, h: e3.h - 2, cx: Math.floor(e3.x + e3.w / 2), cy: Math.floor(e3.y + e3.h / 2), doorX: e3.doorX, doorY: e3.doorY, tag: e3.tag, label: e3.label });
+      g2.push({ x: e3.x + 1.35, y: e3.y + 1.35, phase: (t3 * 0.7) % 6 });
+    }
     if (e3.label === `Templo de Stendarr`) for (let t4 = e3.y + 1; t4 < e3.y + e3.h - 1; t4++) for (let n3 = e3.x + 1; n3 < e3.x + e3.w - 1; n3++) o2[t4][n3] = `temple`;
   });
-  let f2 = { x: 32, y: 13 };
-  a2[13][32] = s2, a2[13][31] = s2, a2[13][33] = s2, a2[12][32] = s2, a2[14][32] = s2, a2[15][32] = s2, a2[16][32] = s2, r2[13][31] = 2, r2[13][33] = 2, r2[12][32] = 2, r2[f2.y][f2.x] = 7;
-  let p2 = [{ id: G(`city_shrine`), x: 26.8, y: 37.8, name: `Altar Sagrado de Stendarr`, blessing: `heal`, used: false, corrupted: false }], m2 = [{ id: G(`station_forge`), x: 36.8, y: 20.0, name: `Bigorna da Forja`, kind: `forge` }, { id: G(`station_alchemy`), x: 38.0, y: 38.0, name: `Mesa de Alquimia`, kind: `alchemy` }, { id: G(`station_alchemy_plaza`), x: 30.4, y: 30.4, name: `Banca de Po\xE7\xF5es da Pra\xE7a`, kind: `alchemy` }], h2 = [{ id: G(`city_chest_1`), x: 19.6, y: 19.6, opened: false, locked: false, gold: 35, items: [{ id: G(`city_pot`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 1 }, { id: G(`city_lp`), name: `Gazua de Ferro`, kind: `lockpick`, description: `Ferramenta para abrir fechaduras.`, value: 18, power: 1, qty: 2 }] }, { id: G(`sunken_chest`), x: 45.5, y: 50.5, opened: false, locked: false, gold: 110, items: [{ id: G(`sunken_pearl`), name: `P\xE9rola Abissal`, kind: `reagent`, description: `Reagente aqu\xE1tico raro encontrado no fundo do lago.`, value: 28, power: 1, qty: 2 }, { ...ui[1], id: G(`sunken_amu`), qty: 1 }] }], _2 = [], v2 = [], y2 = [], b2 = [];
+  let f2 = { x: 6, y: 32 };
+  for (let ny = 31; ny <= 33; ny++) for (let nx = 5; nx <= 12; nx++) {
+    a2[ny][nx] = s2;
+    o2[ny][nx] = `plains`;
+    r2[ny][nx] = 0;
+  }
+  r2[31][6] = 2, r2[33][6] = 2, r2[32][5] = 2, r2[f2.y][f2.x] = 7, g2.push({ x: 7.3, y: 31.3, phase: 0.8 }, { x: 7.3, y: 33.7, phase: 2.9 });
+  let p2 = [{ id: G(`city_shrine`), x: 27.2, y: 39.2, name: `Altar Sagrado de Stendarr`, blessing: `heal`, used: false, corrupted: false }], m2 = [{ id: G(`station_forge`), x: 38.3, y: 21.3, name: `Bigorna da Forja`, kind: `forge` }, { id: G(`station_alchemy`), x: 36.4, y: 36.2, name: `Mesa de Alquimia`, kind: `alchemy` }, { id: G(`station_alchemy_plaza`), x: 30.4, y: 30.4, name: `Banca de Po\xE7\xF5es da Pra\xE7a`, kind: `alchemy` }], h2 = [{ id: G(`city_chest_1`), x: 16.6, y: 18.5, opened: false, locked: false, gold: 35, items: [{ id: G(`city_pot`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 1 }, { id: G(`city_lp`), name: `Gazua de Ferro`, kind: `lockpick`, description: `Ferramenta para abrir fechaduras.`, value: 18, power: 1, qty: 2 }] }, { id: G(`city_chest_forge`), x: 38.3, y: 18.6, opened: false, locked: true, gold: 45, items: [{ id: G(`city_rep`), name: `Kit de Reparo do Ferreiro`, kind: `consumable`, description: `Restaura 45 pontos de durabilidade.`, value: 65, power: 45, qty: 1 }] }, { id: G(`city_chest_manor`), x: 47.4, y: 25.4, opened: false, locked: true, gold: 65, items: [{ id: G(`city_mp`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 1 }] }, { id: G(`sunken_chest`), x: 45.5, y: 50.5, opened: false, locked: false, gold: 110, items: [{ id: G(`sunken_pearl`), name: `P\xE9rola Abissal`, kind: `reagent`, description: `Reagente aqu\xE1tico raro encontrado no fundo do lago.`, value: 28, power: 1, qty: 2 }, { ...ui[1], id: G(`sunken_amu`), qty: 1 }] }], _2 = [], v2 = [], y2 = [], b2 = [];
   for (let [e3, t3] of [[30.5, 29.5], [34.5, 29.5], [30.5, 35.5], [34.5, 35.5], [31.2, 23.5], [33.8, 23.5], [31.2, 41.5], [33.8, 41.5], [24.2, 31.2], [40.8, 31.2]]) v2.push({ id: G(`lamp`), x: e3, y: t3, kind: `lamp_post`, scale: 1.25, variant: 0 });
   v2.push(
-    { id: G(`tbl_guild`), x: 21.4, y: 19.6, kind: `tavern_table`, scale: 0.62, variant: 0 },
-    { id: G(`tbl_scribe`), x: 26.8, y: 19.6, kind: `tavern_table`, scale: 0.6, variant: 1 },
-    { id: G(`tbl_berta`), x: 19.6, y: 26.6, kind: `tavern_table`, scale: 0.58, variant: 0 },
-    { id: G(`tbl_alden`), x: 26.8, y: 26.8, kind: `tavern_table`, scale: 0.58, variant: 1 },
-    { id: G(`tbl_doran`), x: 43.8, y: 19.8, kind: `tavern_table`, scale: 0.6, variant: 0 },
-    { id: G(`tbl_varis`), x: 37.8, y: 26.5, kind: `tavern_table`, scale: 0.58, variant: 1 },
-    { id: G(`tbl_gen`), x: 44.5, y: 26.5, kind: `tavern_table`, scale: 0.62, variant: 0 },
-    { id: G(`tbl_tav1`), x: 19.6, y: 37.6, kind: `tavern_table`, scale: 0.65, variant: 0 },
-    { id: G(`tbl_tav2`), x: 20.8, y: 39.2, kind: `tavern_table`, scale: 0.65, variant: 1 },
-    { id: G(`tbl_mirto`), x: 22.8, y: 45.2, kind: `tavern_table`, scale: 0.58, variant: 0 },
-    { id: G(`tbl_marta`), x: 38.2, y: 45.2, kind: `tavern_table`, scale: 0.58, variant: 1 },
-    { id: G(`tbl_brom`), x: 44.5, y: 37.6, kind: `tavern_table`, scale: 0.6, variant: 0 }
+    { id: G(`tbl_guild`), x: 18.4, y: 21.4, kind: `tavern_table`, scale: 0.62, variant: 0 },
+    { id: G(`tbl_guild2`), x: 18.4, y: 18.6, kind: `tavern_table`, scale: 0.6, variant: 1 },
+    { id: G(`tbl_scribe`), x: 25.4, y: 18.4, kind: `tavern_table`, scale: 0.6, variant: 1 },
+    { id: G(`tbl_berta`), x: 16.4, y: 26.4, kind: `tavern_table`, scale: 0.58, variant: 0 },
+    { id: G(`tbl_alden`), x: 23.4, y: 25.4, kind: `tavern_table`, scale: 0.58, variant: 1 },
+    { id: G(`tbl_forge2`), x: 36.4, y: 18.6, kind: `tavern_table`, scale: 0.6, variant: 0 },
+    { id: G(`tbl_doran`), x: 45.4, y: 18.4, kind: `tavern_table`, scale: 0.6, variant: 0 },
+    { id: G(`tbl_varis`), x: 39.4, y: 26.5, kind: `tavern_table`, scale: 0.58, variant: 1 },
+    { id: G(`tbl_gen`), x: 46.4, y: 27.4, kind: `tavern_table`, scale: 0.62, variant: 0 },
+    { id: G(`tbl_tav1`), x: 16.4, y: 39.4, kind: `tavern_table`, scale: 0.65, variant: 0 },
+    { id: G(`tbl_tav2`), x: 18.4, y: 36.6, kind: `tavern_table`, scale: 0.65, variant: 1 },
+    { id: G(`tbl_temple`), x: 25.4, y: 36.5, kind: `tavern_table`, scale: 0.58, variant: 0 },
+    { id: G(`tbl_alc2`), x: 38.4, y: 36.4, kind: `tavern_table`, scale: 0.58, variant: 1 },
+    { id: G(`tbl_mirto`), x: 17.4, y: 45.2, kind: `tavern_table`, scale: 0.58, variant: 0 },
+    { id: G(`tbl_marta`), x: 37.5, y: 44.2, kind: `tavern_table`, scale: 0.58, variant: 1 },
+    { id: G(`tbl_brom`), x: 46.4, y: 36.4, kind: `tavern_table`, scale: 0.6, variant: 0 }
   );
-  for (let [e3, t3] of [[29.5, 49.4], [28.5, 49.4], [27.5, 49.4], [35.5, 49.4], [36.5, 49.4], [37.5, 49.4], [29.5, 15.3], [35.5, 15.3], [14.8, 29.5], [14.8, 35.5]]) v2.push({ id: G(`fence`), x: e3, y: t3, kind: `fence`, scale: 0.56, variant: 0 });
+  for (let [e3, t3] of [[29.5, 49.4], [28.5, 49.4], [27.5, 49.4], [35.5, 49.4], [36.5, 49.4], [37.5, 49.4], [29.5, 14.2], [35.5, 14.2], [14.8, 29.5], [14.8, 35.5]]) v2.push({ id: G(`fence`), x: e3, y: t3, kind: `fence`, scale: 0.56, variant: 0 });
   for (let e3 = 2; e3 < 62; e3++) for (let t3 = 2; t3 < 62; t3++) {
     let i3 = o2[e3][t3];
-    if (i3 === `city` || r2[e3][t3] !== 0 || Math.abs(t3 - 32) <= 1 || Math.abs(e3 - 32) <= 1) continue;
+    if (i3 === `city` || r2[e3][t3] !== 0 || Math.abs(t3 - 32) <= 1 || Math.abs(e3 - 32) <= 1 || t3 <= 13 && e3 >= 30 && e3 <= 34 || t3 >= 6 && t3 <= 58 && e3 >= 0 && e3 <= 15) continue;
     let s3 = a2[e3][t3], c3 = W(t3, e3, n2 + 777), l3 = W(t3, e3, n2 + 411);
     if (i3 === `forest` && c3 > 0.36) {
       let n3 = `oak`;
@@ -10357,7 +11009,7 @@ function hi(e2 = []) {
       y2.push({ id: G(`fl_h`), x: t3 + 0.5, y: e3 + 0.5, name: n3 ? `L\xEDrio Dourado` : `Flor de Luar`, reagentName: n3 ? `L\xEDrio Dourado` : `Flor de Luar`, kind: `herb`, collected: false });
     } else i3 === `mountain` && s3 < 3.1 && m3 > 0.89 ? y2.push({ id: G(`ore`), x: t3 + 0.5, y: e3 + 0.5, name: `Veio de Min\xE9rio de Ferro`, reagentName: `Min\xE9rio de Ferro`, kind: `ore`, collected: false }) : i3 === `water` && s3 < 0.12000000000000002 && m3 > 0.88 && y2.push({ id: G(`pearl`), x: t3 + 0.5, y: e3 + 0.5, name: `Ostra com P\xE9rola Abissal`, reagentName: `P\xE9rola Abissal`, kind: `pearl`, collected: false, underwater: true });
   }
-  y2.push({ id: G(`herb_near1`), x: 30.5, y: 50.5, name: `Erva Carmesim`, reagentName: `Erva Carmesim`, kind: `herb`, collected: false }, { id: G(`herb_near2`), x: 34.5, y: 51.2, name: `Flor de Luar`, reagentName: `Flor de Luar`, kind: `herb`, collected: false }, { id: G(`herb_near3`), x: 50.2, y: 30.8, name: `L\xEDrio Dourado`, reagentName: `L\xEDrio Dourado`, kind: `herb`, collected: false }, { id: G(`herb_near4`), x: 13.8, y: 34.4, name: `Erva Carmesim`, reagentName: `Erva Carmesim`, kind: `herb`, collected: false });
+  y2.push({ id: G(`herb_near1`), x: 30.5, y: 50.5, name: `Erva Carmesim`, reagentName: `Erva Carmesim`, kind: `herb`, collected: false }, { id: G(`herb_near2`), x: 34.5, y: 51.2, name: `Flor de Luar`, reagentName: `Flor de Luar`, kind: `herb`, collected: false }, { id: G(`herb_near3`), x: 50.2, y: 30.8, name: `L\xEDrio Dourado`, reagentName: `L\xEDrio Dourado`, kind: `herb`, collected: false }, { id: G(`herb_near4`), x: 12.2, y: 34.8, name: `Erva Carmesim`, reagentName: `Erva Carmesim`, kind: `herb`, collected: false });
   let x2 = [{ kind: `deer`, name: `Cervo das Plan\xEDcies`, hp: 36, aggressive: false }, { kind: `rabbit`, name: `Coelho Selvagem`, hp: 14, aggressive: false }, { kind: `boar`, name: `Javali da Mata`, hp: 48, aggressive: false }, { kind: `wolf`, name: `Lobo Cinzento`, hp: 42, aggressive: true }];
   for (let e3 = 0; e3 < 180 && b2.length < 22; e3++) {
     let e4 = ti(6, 57), t3 = ti(6, 57);
@@ -10371,20 +11023,25 @@ function hi(e2 = []) {
     let hDef = t3.houseIndex !== void 0 ? c2[t3.houseIndex] : null;
     let nx = hDef ? hDef.x + hDef.w / 2 : 32.5;
     let ny = hDef ? hDef.y + hDef.h / 2 : 18.5;
-    if (hDef && t3.houseIndex === 0) nx = hDef.x + 2.9, ny = hDef.y + 3.0;
-    else if (hDef && t3.houseIndex === 4) nx = hDef.x + 3.0, ny = hDef.y + 2.6;
-    else if (hDef && t3.houseIndex === 9) nx = hDef.x + 2.9, ny = hDef.y + 3.0;
-    else if (hDef && t3.houseIndex === 11) nx = hDef.x + 2.1, ny = hDef.y + 2.8;
+    if (hDef && hDef.div) {
+      if (hDef.div.axis === `y`) ny = hDef.y + hDef.div.pos + 1.45;
+      else nx = hDef.frontDir === `W` ? hDef.x + 1.55 : hDef.x + hDef.w - 1.55;
+    }
+    if (hDef && t3.houseIndex === 9) nx = 27.6, ny = 37.6;
+    if (hDef && t3.houseIndex === 4) nx = 37.2, ny = 21.4;
+    if (hDef && t3.houseIndex === 11) nx = 36.8, ny = 37.8;
     let homeBounds = hDef ? { minX: hDef.x + 1.25, maxX: hDef.x + hDef.w - 1.25, minY: hDef.y + 1.25, maxY: hDef.y + hDef.h - 1.25 } : null;
     let i3 = G(`city_npc`), a3;
     if (t3.isMartaQuest && !e2.some((e3) => e3.title.includes(`Terror Sob Daggerford`))) {
       let e3 = G(`quest_city_bounty`);
       C2.push({ id: e3, title: `O Terror Sob Daggerford`, description: `Marta pediu para voc\xEA descer ao N\xEDvel 1 pelo Port\xE3o Norte e derrotar o Campe\xE3o da Cripta que amea\xE7a a cidade.`, giverNpcId: i3, giverName: t3.name, faction: t3.faction, floorDepth: 1, kind: `bounty`, targetId: `crypt_boss_1`, targetName: `Campe\xE3o da Cripta (N\xEDvel 1)`, progress: 0, goal: 1, status: `active`, rewardGold: 180, rewardXp: 150, rewardItem: { ...ui[0], id: G(`city_q_amu`), qty: 1 } }), a3 = e3;
     }
-    return { id: i3, name: t3.name, title: t3.title, faction: t3.faction, temperament: t3.temperament, spriteKind: t3.spriteKind, palette: t3.palette, playerLook: t3.playerLook, homeBounds, x: nx, y: ny, homeX: nx, homeY: ny, facingAngle: Math.PI * 0.5, wanderTimer: 1.5 + Math.random() * 2.5, wanderAngle: Math.random() * Math.PI * 2, isMoving: false, hp: 120, maxHp: 120, disposition: t3.temperament === `nobre` ? 56 : 58, hostile: false, dead: false, anim: `IDLE`, animTimer: Math.random() * 2, greeting: t3.greeting, rumor: ni(t3.rumorPool), secretHint: `O Port\xE3o das Catacumbas fica ao norte al\xE9m da muralha (32, 13), e o Lago Sul (45, 50) guarda p\xE9rolas submersas!`, secretTarget: { x: f2.x, y: f2.y, label: `Port\xE3o das Catacumbas (Norte)` }, trainSkill: t3.trainSkill, trainCost: 40, isPriest: !!t3.isPriest, isBlacksmith: !!t3.isBlacksmith, isEnchanter: !!t3.isEnchanter, appearance: t3.appearance || { hairColor: [`#4a3222`, `#1e1b18`, `#c29b48`, `#8e3b24`, `#8b929a`][n3 % 5], skinTone: [`#e8c3a5`, `#c88c68`, `#f0d8c8`, `#7d5238`][n3 % 4], scale: 0.9, role: t3.title }, shopItems: mi(0, !!t3.shopFull), questId: a3, memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` } };
+    return { id: i3, name: t3.name, title: t3.title, faction: t3.faction, temperament: t3.temperament, spriteKind: t3.spriteKind, palette: t3.palette, playerLook: t3.playerLook, homeBounds, doorX: hDef ? hDef.doorX : void 0, doorY: hDef ? hDef.doorY : void 0, x: nx, y: ny, homeX: nx, homeY: ny, facingAngle: Math.PI * 0.5, wanderTimer: 0.4 + (n3 % 5) * 0.35, wanderAngle: Math.random() * Math.PI * 2, isMoving: false, hp: 120, maxHp: 120, disposition: t3.temperament === `nobre` ? 56 : 58, hostile: false, dead: false, anim: `IDLE`, animTimer: Math.random() * 2, greeting: t3.greeting, rumor: ni(t3.rumorPool), secretHint: `O Port\xE3o das Catacumbas fica al\xE9m do port\xE3o oeste (6, 32), e ao norte da pra\xE7a ergue-se o grandioso Castelo de Hogwarts!`, secretTarget: { x: f2.x, y: f2.y, label: `Port\xE3o das Catacumbas (Oeste)` }, trainSkill: t3.trainSkill, trainCost: 40, isPriest: !!t3.isPriest, isBlacksmith: !!t3.isBlacksmith, isEnchanter: !!t3.isEnchanter, appearance: t3.appearance || { hairColor: [`#4a3222`, `#1e1b18`, `#c29b48`, `#8e3b24`, `#8b929a`][n3 % 5], skinTone: [`#e8c3a5`, `#c88c68`, `#f0d8c8`, `#7d5238`][n3 % 4], scale: 0.9, role: t3.title }, shopItems: mi(0, !!t3.shopFull), questId: a3, memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` } };
   });
+  let castlePortals = [{ id: `daggerford_catacombs`, x: f2.x, y: f2.y, name: `Catacumbas de Daggerford`, kingdomId: `daggerford`, theme: `catacomb` }];
+  let castleBuild = buildHogwartsCitadel({ tiles: r2, elevation: a2, biomes: o2, openDoors: l2, rooms: u2, interiors: d2, torches: g2, chests: h2, shrines: p2, craftingStations: m2, harvestNodes: y2, worldProps: v2, extraNpcs: w2, existingQuests: e2, portals: castlePortals });
   for (let e3 = 26; e3 <= 38; e3++) for (let t3 = 27; t3 <= 37; t3++) i2[e3][t3] = true;
-  return { floor: { depth: 0, name: `Daggerford e Terras de Iliac`, theme: `city`, width: 64, height: 64, tiles: r2, explored: i2, openDoors: l2, rooms: u2, spawnX: 32.5, spawnY: 36.2, spawnAngle: -Math.PI / 2, stairsDown: f2, chests: h2, shrines: p2, torches: g2, npcs: w2, enemies: zkDragonSpawn(o2), elevation: a2, biomes: o2, waterLevel: t2, trees: _2, worldProps: v2, animals: b2, harvestNodes: y2, craftingStations: m2, interiors: d2 }, newQuests: C2 };
+  return { floor: { depth: 0, name: `Daggerford e Terras de Iliac`, theme: `city`, width: 64, height: 64, tiles: r2, explored: i2, openDoors: l2, rooms: u2, spawnX: 32.5, spawnY: 36.2, spawnAngle: -Math.PI / 2, stairsDown: f2, chests: h2, shrines: p2, torches: g2, npcs: w2, enemies: zkDragonSpawn(o2), elevation: a2, biomes: o2, waterLevel: t2, trees: _2, worldProps: v2, animals: b2, harvestNodes: y2, craftingStations: m2, interiors: d2, portals: castlePortals, castleStructures: castleBuild.castleStructures, castleZones: castleBuild.castleZones, cityForts: [{ x0: 13, y0: 15, x1: 51, y1: 48, gx0: 31, gx1: 33, gy0: 31, gy1: 33, kingdomId: `daggerford`, skipNorthWall: true }] }, newQuests: C2 };
 }
 function gi(e2) {
   if (e2.depth !== 0 || !e2.biomes) return [];
@@ -10395,14 +11052,584 @@ function gi(e2) {
     let t3 = ti(6, e2.width - 7), o3 = ti(6, e2.height - 7), s2 = e2.biomes[o3]?.[t3];
     if (s2 !== `forest` && s2 !== `plains` && s2 !== `hills` && s2 !== `swamp` && s2 !== `desert` && s2 !== `tundra` && s2 !== `volcanic` || e2.tiles[o3]?.[t3] !== 0) continue;
     let c2 = n2 + t3, l2 = r2 + o3;
-    if (c2 >= 14 && c2 <= 50 && l2 >= 14 && l2 <= 50) continue;
+    if (c2 >= 12 && c2 <= 52 && l2 >= 14 && l2 <= 49) continue;
     let u2 = ni(i2);
     a2.push({ id: G(`night`), name: u2.name, archetype: u2.archetype, palette: u2.palette, x: c2 + 0.5, y: l2 + 0.5, vx: 0, vy: 0, hp: u2.hp, maxHp: u2.hp, damage: u2.dmg, xpValue: 55, goldValue: ti(22, 48), state: `PATROL`, anim: `IDLE`, animTime: Math.random() * 2, stateTimer: 0, attackCooldown: 0, patrolAngle: Math.random() * Math.PI * 2, isNightCreature: true, faction: `culto_cinzas` });
   }
   return a2;
 }
+function buildCastleFloor(levelNum, existingQuests = []) {
+  let W = 33, H = 33;
+  let tiles = Array.from({ length: H }, () => Array(W).fill(31));
+  let explored = Array.from({ length: H }, () => Array(W).fill(false));
+  let openDoors = {};
+  let floorKindMap = new Uint8Array(W * H);
+  let ceilKindMap = new Uint8Array(W * H);
+  ceilKindMap.fill(2);
+  let rooms = [{ id: 0, x: -1, y: -1, w: 0, h: 0, cx: 0, cy: 0, tag: `hall`, label: `` }];
+  let torches = [], chests = [], shrines = [], craftingStations = [], worldProps = [], npcDefs = [];
+
+  let setFlCe = (x0, y0, x1, y1, fl, ce) => {
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      if (px >= 0 && px < W && py >= 0 && py < H) {
+        floorKindMap[py * W + px] = fl;
+        ceilKindMap[py * W + px] = ce;
+      }
+    }
+  };
+  let chamfer = (x0, y0, x1, y1, wallTile) => {
+    tiles[y0][x0] = 31; tiles[y0][x1] = 31; tiles[y1][x0] = 31; tiles[y1][x1] = 31;
+    tiles[y0 + 1][x0 + 1] = wallTile; tiles[y0 + 1][x1 - 1] = wallTile;
+    tiles[y1 - 1][x0 + 1] = wallTile; tiles[y1 - 1][x1 - 1] = wallTile;
+  };
+  let rectRoom = (x0, y0, x1, y1, wallTile, fl, ce, label, tag = `hall`) => {
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      let edge = px === x0 || px === x1 || py === y0 || py === y1;
+      tiles[py][px] = edge ? wallTile : 0;
+    }
+    setFlCe(x0, y0, x1, y1, fl, ce);
+    rooms.push({ id: rooms.length, x: x0 + 1, y: y0 + 1, w: Math.max(1, x1 - x0 - 1), h: Math.max(1, y1 - y0 - 1), cx: Math.floor((x0 + x1) / 2), cy: Math.floor((y0 + y1) / 2), tag, label });
+  };
+  let carveOpen = (x0, y0, x1, y1, fl = 0, ce = 2, label = ``) => {
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) tiles[py][px] = 0;
+    setFlCe(x0, y0, x1, y1, fl, ce);
+    if (label) rooms.push({ id: rooms.length, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: Math.floor((x0 + x1) / 2), cy: Math.floor((y0 + y1) / 2), tag: `hall`, label });
+  };
+  let door = (x, y, locked = false) => {
+    tiles[y][x] = locked ? 5 : 4;
+    openDoors[`${x},${y}`] = 0;
+  };
+  let arch = (x, y) => { tiles[y][x] = 0; };
+  let secret = (x, y) => { tiles[y][x] = 6; };
+
+  let spawnX = 16.5, spawnY = 4.5, spawnAngle = Math.PI / 2;
+  let returnFromAboveX = 16.5, returnFromAboveY = 4.5;
+  let stairsDown = { x: 16, y: 2 }, stairsUpPrompt = `[E] Retornar ao T\xE9rreo de Hogwarts`, floorName = `Castelo de Hogwarts`, secretObj = null;
+
+  if (levelNum === 1) {
+    floorName = `Castelo de Hogwarts \xB7 N\xEDvel 1: Subsolo e Masmorras`;
+    stairsUpPrompt = `[E] Subir para o Sal\xE3o Central (T\xE9rreo \xB7 N\xEDvel 2)`;
+    // Corridors
+    carveOpen(2, 10, 30, 11, 0, 2);
+    carveOpen(2, 20, 30, 21, 0, 2);
+    carveOpen(11, 12, 11, 19, 0, 2);
+    carveOpen(21, 12, 21, 19, 0, 2);
+    // 1. Escadaria do Salão Central
+    rectRoom(15, 1, 19, 9, 31, 1, 2, `A Grande Escadaria (Subsolo)`);
+    tiles[4][15] = 28; tiles[4][19] = 28; tiles[7][15] = 28; tiles[7][19] = 28;
+    tiles[2][17] = 8;
+    arch(16, 9); arch(17, 9); arch(18, 9);
+    spawnX = 17.5; spawnY = 4.2; spawnAngle = Math.PI / 2;
+    worldProps.push(
+      { id: G(`l1_arm1`), x: 15.8, y: 6.2, kind: `armor_stand`, scale: 0.9, variant: 0 },
+      { id: G(`l1_arm2`), x: 18.8, y: 6.2, kind: `armor_stand`, scale: 0.9, variant: 1 },
+      { id: G(`l1_fc`), x: 17.2, y: 6.5, kind: `floating_candles`, scale: 0.92, variant: 0 }
+    );
+    torches.push({ x: 16.2, y: 2.5, phase: 0.3 }, { x: 18.6, y: 2.5, phase: 1.8 });
+
+    // 2. Sala Comunal da Sonserina (Octagonal Black Lake Underwater Chambers)
+    rectRoom(2, 2, 10, 9, 22, 3, 2, `Sala Comunal da Sonserina`);
+    chamfer(2, 2, 10, 9, 22);
+    tiles[4][2] = 20; tiles[6][2] = 20; tiles[2][5] = 20; tiles[2][6] = 27; tiles[2][7] = 20;
+    door(6, 9);
+    worldProps.push(
+      { id: G(`sl_hearth`), x: 6.0, y: 2.9, kind: `fireplace_hearth`, scale: 0.92, variant: 0 },
+      { id: G(`sl_lounge`), x: 6.0, y: 5.0, kind: `armchair_set`, scale: 0.95, variant: 0 },
+      { id: G(`sl_cry`), x: 8.0, y: 5.8, kind: `crystal_table`, scale: 0.85, variant: 0 },
+      { id: G(`sl_bk`), x: 3.8, y: 5.2, kind: `bookshelf_prop`, scale: 0.9, variant: 0 },
+      { id: G(`sl_fc`), x: 6.0, y: 4.2, kind: `floating_candles`, scale: 0.88, variant: 1 }
+    );
+    torches.push({ x: 4.2, y: 3.2, phase: 0.5 }, { x: 8.0, y: 7.4, phase: 2.1 });
+    chests.push({ id: G(`c_sly`), x: 7.8, y: 3.8, opened: false, locked: true, gold: 80, items: [{ id: G(`pot_sly`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 2 }] });
+    npcDefs.push({ name: `Monitora da Sonserina`, title: `L\xEDder da Casa Sonserina`, faction: `circulo_arcano`, temperament: `nobre`, spriteKind: `alchemist`, palette: `emerald`, x: 6.2, y: 7.0, minX: 3.5, maxX: 8.6, minY: 3.6, maxY: 8.0, greeting: `Nossas janelas dão para as profundezas esverdeadas do Lago Negro. Apenas bruxos astutos encontram a entrada do Sal\xE3o Comunal.` });
+
+    // 3. Masmorras e Sala de Poções
+    rectRoom(10, 2, 15, 9, 26, 0, 2, `Masmorras e Sala de Po\xE7\xF5es`);
+    door(12, 9);
+    worldProps.push(
+      { id: G(`pot_rack`), x: 11.4, y: 2.9, kind: `potions_rack`, scale: 0.9, variant: 0 },
+      { id: G(`pot_c1`), x: 11.8, y: 4.5, kind: `cauldron`, scale: 0.85, variant: 0 },
+      { id: G(`pot_c2`), x: 13.9, y: 5.8, kind: `cauldron`, scale: 0.85, variant: 1 },
+      { id: G(`pot_fc`), x: 12.8, y: 5.0, kind: `floating_candles`, scale: 0.85, variant: 0 }
+    );
+    craftingStations.push({ id: G(`pot_bench`), x: 13.6, y: 3.3, name: `Caldeir\xE3o Mestre de Po\xE7\xF5es`, kind: `alchemy` });
+    torches.push({ x: 11.4, y: 3.2, phase: 1.1 }, { x: 14.2, y: 7.4, phase: 3.2 });
+    npcDefs.push({ name: `Professor Hor\xE1cio Slughorn`, title: `Mestre de Po\xE7\xF5es \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `emerald`, x: 12.8, y: 6.8, minX: 11.2, maxX: 14.2, minY: 3.4, maxY: 8.0, greeting: `Ah, meu caro! Fervendo Felix Felicis nas masmorras? Use o caldeir\xE3o para destilar seus reagentes!`, trainSkill: `alchemy`, shopFull: true });
+
+    // 4. Cozinhas de Hogwarts
+    rectRoom(19, 2, 30, 9, 27, 6, 2, `Cozinhas de Hogwarts`);
+    tiles[2][21] = 26; tiles[2][29] = 26;
+    door(23, 9); door(27, 9);
+    worldProps.push(
+      { id: G(`kit_hearth`), x: 24.8, y: 2.9, kind: `fireplace_hearth`, scale: 0.96, variant: 0 },
+      { id: G(`kit_t1`), x: 22.0, y: 5.2, kind: `banquet_table`, scale: 0.94, variant: 0 },
+      { id: G(`kit_t2`), x: 27.6, y: 5.2, kind: `banquet_table`, scale: 0.94, variant: 1 },
+      { id: G(`kit_c1`), x: 21.0, y: 3.3, kind: `cauldron`, scale: 0.86, variant: 0 },
+      { id: G(`kit_rack`), x: 28.6, y: 3.3, kind: `potions_rack`, scale: 0.88, variant: 1 },
+      { id: G(`kit_fc`), x: 24.8, y: 4.8, kind: `floating_candles`, scale: 0.92, variant: 0 }
+    );
+    torches.push({ x: 20.5, y: 3.2, phase: 0.8 }, { x: 28.8, y: 3.2, phase: 2.6 });
+    chests.push({ id: G(`c_kit`), x: 28.8, y: 7.4, opened: false, locked: false, gold: 45, items: [{ id: G(`kit_hp`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }] });
+
+    // 5. Sala Comunal da Lufa-Lufa
+    rectRoom(2, 12, 10, 19, 24, 5, 2, `Sala Comunal da Lufa-Lufa`);
+    tiles[15][2] = 27; tiles[17][2] = 20;
+    door(6, 12); door(6, 19);
+    worldProps.push(
+      { id: G(`hf_hearth`), x: 3.2, y: 15.5, kind: `fireplace_hearth`, scale: 0.9, variant: 0 },
+      { id: G(`hf_b1`), x: 8.4, y: 14.0, kind: `herb_bed`, scale: 0.86, variant: 0 },
+      { id: G(`hf_b2`), x: 8.4, y: 17.2, kind: `herb_bed`, scale: 0.86, variant: 1 },
+      { id: G(`hf_lounge`), x: 5.8, y: 15.6, kind: `armchair_set`, scale: 0.94, variant: 0 },
+      { id: G(`hf_t1`), x: 4.0, y: 17.6, kind: `tavern_table`, scale: 0.72, variant: 0 }
+    );
+    torches.push({ x: 3.4, y: 13.4, phase: 0.6 }, { x: 8.6, y: 17.6, phase: 2.3 });
+    npcDefs.push({ name: `Monitora da Lufa-Lufa`, title: `Guardi\xE3 da Casa Lufa-Lufa`, faction: `ordem_vigilia`, temperament: `nobre`, spriteKind: `alchemist`, palette: `gold`, x: 6.0, y: 14.0, minX: 3.2, maxX: 9.0, minY: 13.2, maxY: 18.0, greeting: `Fica bem ao lado das cozinhas! Sinta o aroma dos p\xE3es assados e das plantas m\xE1gicas de Herbologia.` });
+
+    // 6. Câmara dos Mapas
+    rectRoom(12, 12, 20, 19, 29, 1, 1, `C\xE2mara dos Mapas`, `shrine`);
+    arch(16, 12); arch(17, 12); arch(16, 19); arch(17, 19);
+    worldProps.push(
+      { id: G(`map_cry`), x: 16.5, y: 15.5, kind: `crystal_table`, scale: 1.0, variant: 0 },
+      { id: G(`map_bk1`), x: 13.5, y: 14.0, kind: `bookshelf_prop`, scale: 0.88, variant: 0 },
+      { id: G(`map_bk2`), x: 19.2, y: 14.0, kind: `bookshelf_prop`, scale: 0.88, variant: 1 },
+      { id: G(`map_tel`), x: 13.6, y: 17.2, kind: `telescope`, scale: 0.9, variant: 0 },
+      { id: G(`map_fc`), x: 16.5, y: 15.5, kind: `floating_candles`, scale: 0.94, variant: 0 }
+    );
+    shrines.push({ id: G(`shr_maps`), x: 16.5, y: 17.6, name: `Altar da C\xE2mara dos Mapas`, blessing: `mana`, used: false, corrupted: false });
+    torches.push({ x: 13.2, y: 13.2, phase: 0.2 }, { x: 19.2, y: 13.2, phase: 1.9 }, { x: 13.2, y: 17.8, phase: 3.4 });
+
+    // 7. Masmorras da Torre do Sino
+    rectRoom(22, 12, 30, 19, 30, 0, 2, `Masmorras da Torre do Sino`, `vault`);
+    door(26, 12); door(26, 19);
+    worldProps.push(
+      { id: G(`bm_arm1`), x: 23.8, y: 14.0, kind: `armor_stand`, scale: 0.88, variant: 0 },
+      { id: G(`bm_arm2`), x: 28.6, y: 16.5, kind: `armor_stand`, scale: 0.88, variant: 1 },
+      { id: G(`bm_bell`), x: 26.0, y: 15.5, kind: `bell_monument`, scale: 0.96, variant: 0 },
+      { id: G(`bm_port`), x: 23.8, y: 17.2, kind: `portrait_easel`, scale: 0.88, variant: 0 }
+    );
+    torches.push({ x: 23.4, y: 13.2, phase: 0.5 }, { x: 28.8, y: 17.8, phase: 2.0 });
+    chests.push({ id: G(`c_bell_dung`), x: 28.5, y: 13.6, opened: false, locked: true, gold: 110, items: [{ ...ni(si), id: G(`bell_wpn`), qty: 1 }] });
+
+    // 8. Casa dos Barcos (Ancoradouro — Black Lake water lagoon + wooden piers + moored boats)
+    rectRoom(2, 22, 11, 30, 31, 8, 2, `Casa dos Barcos (Ancoradouro)`);
+    setFlCe(3, 23, 10, 23, 6, 2);
+    setFlCe(5, 24, 7, 26, 6, 2);
+    tiles[26][2] = 20; tiles[28][2] = 20; tiles[24][2] = 20;
+    door(6, 22);
+    worldProps.push(
+      { id: G(`bt_1`), x: 4.0, y: 26.5, kind: `boat`, scale: 1.05, variant: 0 },
+      { id: G(`bt_2`), x: 8.8, y: 26.5, kind: `boat`, scale: 1.05, variant: 1 },
+      { id: G(`bt_3`), x: 6.5, y: 28.6, kind: `boat`, scale: 1.0, variant: 0 },
+      { id: G(`bt_lmp`), x: 9.8, y: 23.5, kind: `lamp_post`, scale: 1.05, variant: 0 }
+    );
+    torches.push({ x: 3.4, y: 23.4, phase: 0.7 }, { x: 9.8, y: 23.4, phase: 2.2 });
+
+    // 9. Câmara Secreta (Acesso) behind cracked wall tiles[22][16] = 6
+    rectRoom(13, 22, 19, 30, 22, 3, 2, `C\xE2mara Secreta (Acesso)`, `sanctum`);
+    secret(16, 22);
+    secretObj = { x: 16, y: 22, label: `C\xE2mara Secreta (Acesso)` };
+    worldProps.push(
+      { id: G(`cs_stat1`), x: 14.4, y: 25.0, kind: `armor_stand`, scale: 0.94, variant: 0 },
+      { id: G(`cs_stat2`), x: 18.0, y: 25.0, kind: `armor_stand`, scale: 0.94, variant: 1 },
+      { id: G(`cs_fc`), x: 16.2, y: 26.2, kind: `floating_candles`, scale: 0.94, variant: 0 }
+    );
+    shrines.push({ id: G(`shr_chamber`), x: 16.5, y: 27.5, name: `Monumento da C\xE2mara Secreta`, blessing: `heal`, used: false, corrupted: false });
+    chests.push({ id: G(`c_chamber`), x: 16.5, y: 29.0, opened: false, locked: false, gold: 240, items: [{ ...si[0], id: G(`cs_sword`), qty: 1 }, { ...ui[0], id: G(`cs_amu`), qty: 1 }] });
+    torches.push({ x: 14.2, y: 23.5, phase: 1.0 }, { x: 18.2, y: 23.5, phase: 2.5 });
+
+    // 10. Depósitos e Passagens Subterrâneas
+    rectRoom(21, 22, 30, 30, 31, 6, 2, `Dep\xF3sitos e Passagens Subterr\xE2neas`, `vault`);
+    tiles[25][30] = 26; tiles[27][30] = 26;
+    door(25, 22);
+    worldProps.push(
+      { id: G(`dep_1`), x: 23.5, y: 25.0, kind: `tavern_table`, scale: 0.78, variant: 0 },
+      { id: G(`dep_2`), x: 27.5, y: 26.8, kind: `tavern_table`, scale: 0.78, variant: 1 },
+      { id: G(`dep_rack`), x: 28.4, y: 24.0, kind: `potions_rack`, scale: 0.9, variant: 0 },
+      { id: G(`dep_arm`), x: 22.8, y: 28.2, kind: `armor_stand`, scale: 0.88, variant: 1 }
+    );
+    torches.push({ x: 22.4, y: 23.4, phase: 0.8 }, { x: 28.8, y: 23.4, phase: 2.1 });
+    chests.push({ id: G(`c_dep`), x: 28.5, y: 28.5, opened: false, locked: true, gold: 95, items: [{ id: G(`dep_lp`), name: `Gazua de Ferro`, kind: `lockpick`, description: `Ferramenta para abrir fechaduras.`, value: 18, power: 1, qty: 3 }] });
+
+  } else if (levelNum === 3) {
+    floorName = `Castelo de Hogwarts \xB7 N\xEDvel 3: Andares Intermedi\xE1rios`;
+    stairsUpPrompt = `[E] Descer para o Sal\xE3o de Entrada (T\xE9rreo \xB7 N\xEDvel 2)`;
+    // Ring corridors
+    carveOpen(10, 9, 22, 11, 1, 2);
+    carveOpen(10, 20, 22, 21, 1, 2);
+    carveOpen(10, 9, 11, 28, 1, 2);
+    carveOpen(21, 4, 22, 25, 1, 2);
+    // 1. A Grande Escadaria (Nível Médio)
+    rectRoom(12, 1, 20, 9, 28, 2, 1, `A Grande Escadaria (N\xEDvel M\xE9dio)`);
+    tiles[2][14] = 8;
+    tiles[2][18] = 7;
+    stairsDown = { x: 18, y: 2, promptText: `[E] Subir pela Grande Escadaria (Andares Superiores \xB7 N\xEDvel 4)` };
+    spawnX = 14.5; spawnY = 4.6; spawnAngle = Math.PI / 2;
+    returnFromAboveX = 18.5; returnFromAboveY = 4.6;
+    arch(15, 9); arch(16, 9); arch(17, 9);
+    worldProps.push(
+      { id: G(`l3_arm1`), x: 13.2, y: 6.5, kind: `armor_stand`, scale: 0.9, variant: 0 },
+      { id: G(`l3_arm2`), x: 19.2, y: 6.5, kind: `armor_stand`, scale: 0.9, variant: 1 },
+      { id: G(`l3_port`), x: 16.0, y: 6.2, kind: `portrait_easel`, scale: 0.9, variant: 0 },
+      { id: G(`l3_fc`), x: 16.0, y: 4.8, kind: `floating_candles`, scale: 0.95, variant: 0 }
+    );
+    torches.push({ x: 13.0, y: 2.5, phase: 0.4 }, { x: 19.2, y: 2.5, phase: 1.9 });
+
+    // Central Ring Hallway Gallery (open ambulatory corridor around center)
+    carveOpen(12, 12, 20, 19, 1, 2);
+    rectRoom(13, 13, 19, 18, 28, 1, 2, `Galeria das Escadarias`);
+    arch(16, 13); arch(16, 18);
+    worldProps.push(
+      { id: G(`l3_fnt`), x: 16.5, y: 15.5, kind: `fountain`, scale: 1.05, variant: 0 },
+      { id: G(`l3_trp`), x: 14.4, y: 14.5, kind: `trophy_case`, scale: 0.88, variant: 0 },
+      { id: G(`l3_fc2`), x: 16.5, y: 15.5, kind: `floating_candles`, scale: 0.92, variant: 1 }
+    );
+
+    // 2. Biblioteca & Seção Reservada
+    rectRoom(2, 2, 10, 15, 25, 6, 2, `Biblioteca de Hogwarts`);
+    tiles[4][2] = 20; tiles[7][2] = 20; tiles[10][2] = 20;
+    arch(10, 10); arch(10, 11);
+    worldProps.push(
+      { id: G(`lib_b1`), x: 4.0, y: 4.5, kind: `bookshelf_prop`, scale: 0.94, variant: 0 },
+      { id: G(`lib_b2`), x: 7.5, y: 4.5, kind: `bookshelf_prop`, scale: 0.94, variant: 1 },
+      { id: G(`lib_b3`), x: 4.0, y: 9.2, kind: `bookshelf_prop`, scale: 0.94, variant: 1 },
+      { id: G(`lib_b4`), x: 7.5, y: 9.2, kind: `bookshelf_prop`, scale: 0.94, variant: 0 },
+      { id: G(`lib_study`), x: 5.8, y: 12.6, kind: `armchair_set`, scale: 0.94, variant: 0 },
+      { id: G(`lib_fc`), x: 5.8, y: 7.2, kind: `floating_candles`, scale: 0.92, variant: 0 }
+    );
+    torches.push({ x: 3.4, y: 3.2, phase: 0.7 }, { x: 9.0, y: 3.2, phase: 2.2 });
+    rectRoom(2, 15, 10, 20, 25, 1, 2, `Se\xE7\xE3o Reservada da Biblioteca`, `vault`);
+    door(6, 15, true);
+    worldProps.push(
+      { id: G(`res_cry`), x: 5.8, y: 17.6, kind: `crystal_table`, scale: 0.9, variant: 0 },
+      { id: G(`res_bk`), x: 3.6, y: 17.2, kind: `bookshelf_prop`, scale: 0.9, variant: 1 },
+      { id: G(`res_rack`), x: 8.2, y: 16.6, kind: `potions_rack`, scale: 0.86, variant: 0 }
+    );
+    torches.push({ x: 3.4, y: 16.4, phase: 1.0 }, { x: 8.8, y: 18.8, phase: 2.4 });
+    chests.push({ id: G(`c_res_lib`), x: 8.2, y: 18.4, opened: false, locked: true, gold: 140, items: [{ ...ui[0], id: G(`res_amu`), qty: 1 }] });
+
+    // 3. Ala Hospitalar (Enfermaria)
+    rectRoom(2, 20, 10, 26, 20, 1, 2, `Ala Hospitalar (Enfermaria)`, `shrine`);
+    door(10, 23);
+    worldProps.push(
+      { id: G(`inf_1`), x: 4.0, y: 21.8, kind: `infirmary_bed`, scale: 0.86, variant: 0 },
+      { id: G(`inf_2`), x: 6.8, y: 21.8, kind: `infirmary_bed`, scale: 0.86, variant: 1 },
+      { id: G(`inf_3`), x: 4.0, y: 24.4, kind: `infirmary_bed`, scale: 0.86, variant: 1 },
+      { id: G(`inf_rack`), x: 8.6, y: 21.6, kind: `potions_rack`, scale: 0.88, variant: 0 }
+    );
+    shrines.push({ id: G(`shr_inf`), x: 7.8, y: 24.5, name: `Fonte Curativa da Enfermaria`, blessing: `heal`, used: false, corrupted: false });
+    npcDefs.push({ name: `Madame Poppy Pomfrey`, title: `Curandeira-Chefe \xB7 Hogwarts`, faction: `ordem_vigilia`, temperament: `erudito`, spriteKind: `priest`, palette: `white`, isPriest: true, x: 5.8, y: 23.2, minX: 3.2, maxX: 9.0, minY: 21.2, maxY: 25.0, greeting: `Sente-se em uma cama da Enfermaria! Posso restaurar sua vitalidade e vender po\xE7\xF5es curativas.` });
+
+    // 4 & 5. Torres dos Professores (Chamfered Tower Corners)
+    rectRoom(2, 26, 10, 30, 28, 6, 2, `Torre dos Professores (Ala Oeste)`);
+    chamfer(2, 26, 10, 30, 28);
+    tiles[26][6] = 27;
+    door(10, 28);
+    worldProps.push(
+      { id: G(`tp_w_b`), x: 4.4, y: 27.8, kind: `bookshelf_prop`, scale: 0.88, variant: 0 },
+      { id: G(`tp_w_l`), x: 6.8, y: 28.4, kind: `armchair_set`, scale: 0.9, variant: 0 },
+      { id: G(`tp_w_h`), x: 6.0, y: 27.0, kind: `fireplace_hearth`, scale: 0.85, variant: 0 }
+    );
+    torches.push({ x: 3.8, y: 27.6, phase: 0.6 }, { x: 8.4, y: 28.6, phase: 2.2 });
+    rectRoom(12, 22, 16, 30, 25, 6, 2, `Torre dos Professores (Ala Central)`);
+    chamfer(12, 22, 16, 30, 25);
+    door(14, 22);
+    worldProps.push(
+      { id: G(`tp_c`), x: 13.8, y: 26.2, kind: `bookshelf_prop`, scale: 0.88, variant: 1 },
+      { id: G(`tp_c_l`), x: 14.0, y: 24.4, kind: `armchair_set`, scale: 0.88, variant: 0 },
+      { id: G(`tp_c_p`), x: 14.8, y: 27.4, kind: `portrait_easel`, scale: 0.85, variant: 0 }
+    );
+    chests.push({ id: G(`c_prof_t`), x: 14.4, y: 28.5, opened: false, locked: false, gold: 75, items: [{ id: G(`tp_pot`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 2 }] });
+
+    // 6. Banheiro dos Monitores (Stained-Glass Azure Bath Pool)
+    rectRoom(16, 22, 20, 30, 20, 1, 2, `Banheiro dos Monitores`);
+    setFlCe(17, 25, 19, 28, 8, 2);
+    door(18, 22);
+    worldProps.push(
+      { id: G(`pref_bath`), x: 18.2, y: 26.2, kind: `fountain`, scale: 1.25, variant: 0 },
+      { id: G(`pref_fc`), x: 18.2, y: 24.8, kind: `floating_candles`, scale: 0.92, variant: 1 }
+    );
+    torches.push({ x: 17.2, y: 23.4, phase: 0.9 }, { x: 19.2, y: 28.8, phase: 2.4 });
+
+    // 7. Sala de Aula de Feitiços
+    rectRoom(22, 2, 30, 8, 25, 6, 2, `Sala de Aula de Feiti\xE7os`);
+    tiles[2][26] = 23; tiles[4][30] = 20; tiles[6][30] = 20;
+    door(22, 5);
+    worldProps.push(
+      { id: G(`chm_b1`), x: 24.5, y: 3.6, kind: `bookshelf_prop`, scale: 0.88, variant: 0 },
+      { id: G(`chm_c`), x: 28.0, y: 6.2, kind: `crystal_table`, scale: 0.82, variant: 0 },
+      { id: G(`chm_tbl`), x: 25.2, y: 6.0, kind: `banquet_table`, scale: 0.85, variant: 0 },
+      { id: G(`chm_fc`), x: 26.5, y: 4.5, kind: `floating_candles`, scale: 0.94, variant: 0 }
+    );
+    torches.push({ x: 23.4, y: 3.2, phase: 0.5 }, { x: 28.8, y: 3.2, phase: 2.1 });
+    npcDefs.push({ name: `Professor F\xEDlio Flitwick`, title: `Mestre de Feiti\xE7os \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `royal`, x: 26.2, y: 5.0, minX: 23.2, maxX: 29.0, minY: 3.2, maxY: 7.2, greeting: `Wingardium Leviosa! Pratique a pron\xFAncia e o movimento do pulso para dominar seus encantamentos.`, trainSkill: `destruction` });
+
+    // 8. Sala de Defesa Contra as Artes das Trevas
+    rectRoom(22, 9, 30, 15, 31, 6, 2, `Sala de Defesa Contra as Artes das Trevas`);
+    tiles[9][26] = 28; tiles[11][30] = 20; tiles[13][30] = 20;
+    door(22, 12);
+    worldProps.push(
+      { id: G(`dada_a1`), x: 24.4, y: 10.8, kind: `armor_stand`, scale: 0.9, variant: 0 },
+      { id: G(`dada_a2`), x: 28.6, y: 10.8, kind: `armor_stand`, scale: 0.9, variant: 1 },
+      { id: G(`dada_c`), x: 27.6, y: 13.4, kind: `crystal_table`, scale: 0.85, variant: 0 },
+      { id: G(`dada_p`), x: 24.8, y: 13.4, kind: `portrait_easel`, scale: 0.92, variant: 1 }
+    );
+    torches.push({ x: 23.4, y: 10.4, phase: 0.8 }, { x: 28.8, y: 13.8, phase: 2.4 });
+    npcDefs.push({ name: `Professor Remo Lupin`, title: `Mestre de Defesa \xB7 Hogwarts`, faction: `ordem_vigilia`, temperament: `nobre`, spriteKind: `warrior`, palette: `crimson`, x: 26.2, y: 12.2, minX: 23.2, maxX: 29.0, minY: 10.2, maxY: 14.2, greeting: `Expecto Patronum! Mantenha sua mente firme diante das criaturas das trevas.`, trainSkill: `longBlade` });
+
+    // 9. Sala do Professor Fig
+    rectRoom(22, 15, 30, 21, 29, 1, 2, `Sala do Professor Fig`);
+    tiles[18][30] = 20;
+    door(22, 18);
+    worldProps.push(
+      { id: G(`fig_c`), x: 26.2, y: 18.0, kind: `crystal_table`, scale: 0.9, variant: 0 },
+      { id: G(`fig_b`), x: 28.4, y: 16.6, kind: `bookshelf_prop`, scale: 0.85, variant: 1 },
+      { id: G(`fig_l`), x: 24.2, y: 16.8, kind: `armchair_set`, scale: 0.88, variant: 0 },
+      { id: G(`fig_h`), x: 26.2, y: 19.6, kind: `fireplace_hearth`, scale: 0.86, variant: 0 }
+    );
+    torches.push({ x: 23.4, y: 16.4, phase: 1.1 }, { x: 28.8, y: 19.6, phase: 2.7 });
+    npcDefs.push({ name: `Professor Eleazar Fig`, title: `Estudioso de Magia Antiga \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `townsfolk_elder`, palette: `royal`, x: 25.4, y: 18.6, minX: 23.2, maxX: 29.0, minY: 16.2, maxY: 20.2, greeting: `A magia antiga ecoa pelas funda\xE7\xF5es de Hogwarts. Pesquise bem a Se\xE7\xE3o Reservada e a C\xE2mara dos Mapas.` });
+
+    // 10. Sala de Aula de História da Magia
+    rectRoom(22, 22, 30, 30, 25, 6, 2, `Sala de Aula de Hist\xF3ria da Magia`);
+    tiles[26][30] = 28; tiles[24][30] = 20; tiles[28][30] = 20;
+    door(22, 24);
+    worldProps.push(
+      { id: G(`hm_b1`), x: 24.5, y: 24.5, kind: `bookshelf_prop`, scale: 0.88, variant: 0 },
+      { id: G(`hm_b2`), x: 28.2, y: 24.5, kind: `bookshelf_prop`, scale: 0.88, variant: 1 },
+      { id: G(`hm_t1`), x: 25.0, y: 27.6, kind: `banquet_table`, scale: 0.86, variant: 0 },
+      { id: G(`hm_t2`), x: 28.2, y: 27.6, kind: `banquet_table`, scale: 0.86, variant: 1 },
+      { id: G(`hm_fc`), x: 26.4, y: 26.2, kind: `floating_candles`, scale: 0.9, variant: 0 }
+    );
+    torches.push({ x: 23.4, y: 23.4, phase: 0.6 }, { x: 28.8, y: 28.8, phase: 2.1 });
+    npcDefs.push({ name: `Professor Cuthbert Binns`, title: `Historiador \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `townsfolk_elder`, palette: `bone`, x: 26.2, y: 26.0, minX: 23.2, maxX: 29.0, minY: 23.2, maxY: 29.0, greeting: `Na revolta dos duendes de 1612... Oh, voc\xEA realmente est\xE1 prestando aten\xE7\xE3o?` });
+
+  } else {
+    // LEVEL 4: Andares Superiores e Torres
+    floorName = `Castelo de Hogwarts \xB7 N\xEDvel 4: Andares Superiores e Torres`;
+    stairsUpPrompt = `[E] Descer pela Grande Escadaria (N\xEDvel 3)`;
+    carveOpen(10, 9, 22, 10, 1, 2);
+    carveOpen(10, 17, 22, 18, 1, 2);
+    carveOpen(10, 9, 11, 24, 1, 2);
+    carveOpen(21, 5, 22, 26, 1, 2);
+    carveOpen(10, 22, 22, 23, 1, 2);
+
+    // 1. A Grande Escadaria (Topo)
+    rectRoom(14, 18, 18, 22, 28, 2, 1, `A Grande Escadaria (Topo)`);
+    tiles[20][16] = 8;
+    arch(16, 18); arch(15, 18);
+    arch(16, 22); arch(15, 22);
+    spawnX = 16.5; spawnY = 19.2; spawnAngle = -Math.PI / 2;
+    worldProps.push(
+      { id: G(`l4_port`), x: 15.0, y: 20.6, kind: `portrait_easel`, scale: 0.88, variant: 0 },
+      { id: G(`l4_fc`), x: 16.5, y: 19.5, kind: `floating_candles`, scale: 0.94, variant: 0 }
+    );
+    torches.push({ x: 14.8, y: 19.2, phase: 0.5 }, { x: 17.6, y: 19.2, phase: 1.9 });
+
+    // 2. Sala do Diretor (Torre Principal — Circular Chamfered Chamber)
+    rectRoom(12, 11, 20, 16, 25, 2, 1, `Sala do Diretor (Torre Principal)`, `shrine`);
+    chamfer(12, 11, 20, 16, 25);
+    tiles[11][14] = 28; tiles[11][18] = 28;
+    arch(15, 16); arch(16, 16); arch(16, 11);
+    arch(12, 13); arch(20, 13);
+    worldProps.push(
+      { id: G(`dir_cry`), x: 16.5, y: 13.5, kind: `crystal_table`, scale: 0.98, variant: 0 },
+      { id: G(`dir_bk`), x: 13.8, y: 12.6, kind: `bookshelf_prop`, scale: 0.92, variant: 0 },
+      { id: G(`dir_arm`), x: 18.6, y: 12.6, kind: `armor_stand`, scale: 0.92, variant: 1 },
+      { id: G(`dir_tel`), x: 13.8, y: 14.6, kind: `telescope`, scale: 0.9, variant: 0 },
+      { id: G(`dir_fc`), x: 16.5, y: 13.8, kind: `floating_candles`, scale: 0.95, variant: 1 }
+    );
+    shrines.push({ id: G(`shr_dir`), x: 16.5, y: 12.2, name: `Penseira & Altar da F\xEAnix`, blessing: `mana`, used: false, corrupted: false });
+    chests.push({ id: G(`c_dir`), x: 18.6, y: 14.4, opened: false, locked: true, gold: 180, items: [{ ...ni(ui), id: G(`dir_amu`), qty: 1 }] });
+    torches.push({ x: 13.6, y: 12.4, phase: 0.4 }, { x: 18.6, y: 12.4, phase: 2.0 });
+    npcDefs.push({ name: `Diretor Alvo Dumbledore`, title: `Diretor de Hogwarts`, faction: `academia_arcana`, temperament: `nobre`, spriteKind: `townsfolk_elder`, palette: `royal`, x: 15.2, y: 13.8, minX: 13.4, maxX: 18.8, minY: 12.2, maxY: 15.0, greeting: `Seja bem-vindo ao topo de Hogwarts! A verdadeira magia reside na sabedoria, na coragem e nos segredos escondidos na Sala Precisa.`, trainSkill: `destruction`, shopFull: true });
+
+    // 3. Torre de Astronomia (Observatório — Circular Observatory + Concentric Marble Ring)
+    rectRoom(2, 2, 9, 10, 29, 4, 1, `Torre de Astronomia (Observat\xF3rio)`);
+    chamfer(2, 2, 9, 10, 29);
+    setFlCe(4, 4, 7, 8, 1, 1);
+    tiles[2][5] = 20; tiles[2][6] = 20; tiles[6][2] = 20;
+    door(9, 9);
+    worldProps.push(
+      { id: G(`ast_t1`), x: 4.4, y: 4.4, kind: `telescope`, scale: 0.98, variant: 0 },
+      { id: G(`ast_t2`), x: 7.0, y: 5.8, kind: `telescope`, scale: 0.98, variant: 1 },
+      { id: G(`ast_t3`), x: 4.4, y: 7.4, kind: `telescope`, scale: 0.92, variant: 0 },
+      { id: G(`ast_orr`), x: 6.0, y: 4.4, kind: `crystal_table`, scale: 0.92, variant: 0 },
+      { id: G(`ast_fc`), x: 5.6, y: 5.6, kind: `floating_candles`, scale: 0.9, variant: 0 }
+    );
+    torches.push({ x: 3.8, y: 3.8, phase: 0.4 }, { x: 7.4, y: 3.8, phase: 2.0 });
+    npcDefs.push({ name: `Professora Aurora Sinistra`, title: `Mestra de Astronomia`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `royal`, x: 5.5, y: 6.8, minX: 3.5, maxX: 8.0, minY: 3.5, maxY: 8.5, greeting: `Sob este c\xE9u encantado, observamos as \xF3rbitas de Marte, J\xFApiter e dos cometas antigos.` });
+
+    // 4. Torre da Corvinal e Sala Comunal (Chamfered Tower)
+    rectRoom(11, 2, 21, 8, 23, 4, 1, `Torre da Corvinal e Sala Comunal`);
+    chamfer(11, 2, 21, 8, 23);
+    tiles[2][14] = 25; tiles[2][16] = 20; tiles[2][18] = 25;
+    door(16, 8);
+    worldProps.push(
+      { id: G(`rc_b1`), x: 13.6, y: 4.2, kind: `bookshelf_prop`, scale: 0.92, variant: 0 },
+      { id: G(`rc_cry`), x: 16.5, y: 4.6, kind: `crystal_table`, scale: 0.88, variant: 0 },
+      { id: G(`rc_b2`), x: 18.8, y: 4.2, kind: `bookshelf_prop`, scale: 0.92, variant: 1 },
+      { id: G(`rc_lounge`), x: 16.5, y: 6.4, kind: `armchair_set`, scale: 0.92, variant: 0 },
+      { id: G(`rc_harp`), x: 18.8, y: 6.2, kind: `music_harp`, scale: 0.88, variant: 0 }
+    );
+    torches.push({ x: 12.8, y: 3.6, phase: 0.9 }, { x: 19.6, y: 3.6, phase: 2.4 });
+    npcDefs.push({ name: `Monitora da Corvinal`, title: `Guardi\xE3 da Sabedoria`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `royal`, x: 16.0, y: 5.5, minX: 12.6, maxX: 19.6, minY: 3.4, maxY: 7.0, greeting: `O esp\xEDrito sem limites \xE9 o maior tesouro do homem. Apenas quem responde ao enigma da \xE1guia adentra esta torre.` });
+
+    // 5. Torre da Grifinória e Sala Comunal (Chamfered Circular Tower)
+    rectRoom(23, 2, 30, 9, 21, 2, 2, `Torre da Grifin\xF3ria e Sala Comunal`);
+    chamfer(23, 2, 30, 9, 21);
+    tiles[2][26] = 27; tiles[2][28] = 20;
+    door(23, 6);
+    worldProps.push(
+      { id: G(`gr_hearth`), x: 26.5, y: 3.0, kind: `fireplace_hearth`, scale: 0.94, variant: 0 },
+      { id: G(`gr_lounge`), x: 26.5, y: 5.2, kind: `armchair_set`, scale: 0.96, variant: 0 },
+      { id: G(`gr_b1`), x: 24.6, y: 4.0, kind: `bookshelf_prop`, scale: 0.9, variant: 0 },
+      { id: G(`gr_tbl`), x: 28.2, y: 7.0, kind: `tavern_table`, scale: 0.75, variant: 0 }
+    );
+    torches.push({ x: 24.6, y: 3.6, phase: 0.6 }, { x: 28.4, y: 3.6, phase: 2.1 });
+    npcDefs.push({ name: `Professora Minerva McGonagall`, title: `Vice-Diretora e Chefe da Grifin\xF3ria`, faction: `ordem_vigilia`, temperament: `nobre`, spriteKind: `alchemist`, palette: `crimson`, x: 26.5, y: 6.4, minX: 24.4, maxX: 28.8, minY: 3.6, maxY: 7.8, greeting: `Coragem e lealdade distinguem a Grifin\xF3ria! N\xE3o abuse da magia nos corredores, aventureiro.` });
+
+    // 6. Sala de Aula de Adivinhação
+    rectRoom(23, 10, 30, 16, 20, 5, 2, `Sala de Aula de Adivinha\xE7\xE3o`);
+    tiles[10][26] = 29;
+    door(23, 13);
+    worldProps.push(
+      { id: G(`div_c1`), x: 25.4, y: 12.2, kind: `crystal_table`, scale: 0.92, variant: 0 },
+      { id: G(`div_c2`), x: 28.4, y: 14.0, kind: `crystal_table`, scale: 0.88, variant: 1 },
+      { id: G(`div_l`), x: 26.4, y: 14.6, kind: `armchair_set`, scale: 0.88, variant: 0 },
+      { id: G(`div_rack`), x: 28.4, y: 11.4, kind: `potions_rack`, scale: 0.86, variant: 0 }
+    );
+    torches.push({ x: 24.2, y: 11.2, phase: 0.8 }, { x: 29.0, y: 14.8, phase: 2.5 });
+    npcDefs.push({ name: `Professora Sibila Trelawney`, title: `Vidente \xB7 Hogwarts`, faction: `academia_arcana`, temperament: `erudito`, spriteKind: `alchemist`, palette: `gold`, x: 26.5, y: 13.0, minX: 24.2, maxX: 29.0, minY: 11.2, maxY: 15.2, greeting: `Vejo n\xE9voas no cristal... um grande destino aguarda voc\xEA nas terras de Iliac!` });
+
+    // 7. Sala de Troféus
+    rectRoom(23, 17, 30, 22, 28, 2, 2, `Sala de Trof\xE9us`, `vault`);
+    door(23, 19);
+    worldProps.push(
+      { id: G(`tr_c1`), x: 25.4, y: 18.2, kind: `trophy_case`, scale: 0.94, variant: 0 },
+      { id: G(`tr_c2`), x: 28.4, y: 18.2, kind: `trophy_case`, scale: 0.94, variant: 1 },
+      { id: G(`tr_a1`), x: 24.8, y: 20.6, kind: `armor_stand`, scale: 0.92, variant: 0 },
+      { id: G(`tr_a2`), x: 26.8, y: 20.6, kind: `armor_stand`, scale: 0.92, variant: 1 },
+      { id: G(`tr_fc`), x: 26.5, y: 19.2, kind: `floating_candles`, scale: 0.92, variant: 0 }
+    );
+    torches.push({ x: 24.2, y: 18.0, phase: 0.5 }, { x: 28.8, y: 20.8, phase: 2.1 });
+    chests.push({ id: G(`c_trophy`), x: 28.4, y: 20.8, opened: false, locked: true, gold: 130, items: [{ ...ni(ci), id: G(`tr_hlm`), qty: 1 }] });
+
+    // 8. Torres Sineiras (Sinos — Chamfered Bell Towers)
+    rectRoom(23, 23, 30, 30, 31, 1, 2, `Torres Sineiras (Sinos)`);
+    chamfer(23, 23, 30, 30, 31);
+    tiles[26][30] = 30; tiles[28][30] = 30;
+    door(23, 25);
+    worldProps.push(
+      { id: G(`bs_1`), x: 25.2, y: 26.2, kind: `bell_monument`, scale: 1.08, variant: 0 },
+      { id: G(`bs_2`), x: 28.2, y: 26.2, kind: `bell_monument`, scale: 1.08, variant: 1 },
+      { id: G(`bs_arm`), x: 26.8, y: 28.2, kind: `armor_stand`, scale: 0.92, variant: 0 }
+    );
+    torches.push({ x: 24.4, y: 24.6, phase: 0.4 }, { x: 28.4, y: 28.4, phase: 2.2 });
+
+    // 9. Ala & Torre Oeste (Chamfered West Tower)
+    rectRoom(2, 11, 9, 21, 28, 2, 2, `Galeria da Torre Oeste`);
+    door(9, 15);
+    worldProps.push(
+      { id: G(`wo_a`), x: 4.5, y: 14.5, kind: `armor_stand`, scale: 0.9, variant: 0 },
+      { id: G(`wo_p`), x: 6.5, y: 17.5, kind: `portrait_easel`, scale: 0.92, variant: 0 },
+      { id: G(`wo_fc`), x: 5.5, y: 16.0, kind: `floating_candles`, scale: 0.9, variant: 1 }
+    );
+    torches.push({ x: 3.4, y: 12.6, phase: 0.6 }, { x: 7.6, y: 19.4, phase: 2.0 });
+    rectRoom(2, 22, 9, 30, 20, 1, 2, `Torre Oeste`);
+    chamfer(2, 22, 9, 30, 20);
+    door(9, 24);
+    worldProps.push(
+      { id: G(`wt_tel1`), x: 5.2, y: 25.2, kind: `telescope`, scale: 0.94, variant: 0 },
+      { id: G(`wt_tel2`), x: 7.0, y: 27.2, kind: `telescope`, scale: 0.92, variant: 1 },
+      { id: G(`wt_bk`), x: 4.2, y: 23.8, kind: `bookshelf_prop`, scale: 0.88, variant: 0 }
+    );
+    chests.push({ id: G(`c_west_t`), x: 4.4, y: 28.2, opened: false, locked: false, gold: 85, items: [{ id: G(`wt_pot`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }] });
+
+    // 10. Sala de Música
+    rectRoom(10, 24, 15, 30, 28, 6, 2, `Sala de M\xFAsica`);
+    door(13, 24);
+    worldProps.push(
+      { id: G(`mus_1`), x: 11.8, y: 26.8, kind: `music_harp`, scale: 0.94, variant: 0 },
+      { id: G(`mus_2`), x: 13.8, y: 26.8, kind: `music_harp`, scale: 0.94, variant: 1 },
+      { id: G(`mus_l`), x: 12.8, y: 28.6, kind: `armchair_set`, scale: 0.86, variant: 0 },
+      { id: G(`mus_fc`), x: 12.8, y: 26.0, kind: `floating_candles`, scale: 0.9, variant: 0 }
+    );
+    torches.push({ x: 11.2, y: 25.2, phase: 0.8 }, { x: 14.2, y: 28.8, phase: 2.3 });
+
+    // 11. A Sala Precisa (Room of Requirement) behind secret wall tiles[24][19] = 6
+    rectRoom(16, 24, 21, 30, 20, 1, 1, `A Sala Precisa (Room of Requirement)`, `sanctum`);
+    tiles[30][18] = 27;
+    secret(19, 24);
+    secretObj = { x: 19, y: 24, label: `A Sala Precisa (Room of Requirement)` };
+    worldProps.push(
+      { id: G(`ror_cry`), x: 18.5, y: 26.2, kind: `crystal_table`, scale: 0.96, variant: 0 },
+      { id: G(`ror_bk`), x: 17.0, y: 28.2, kind: `bookshelf_prop`, scale: 0.9, variant: 0 },
+      { id: G(`ror_trp`), x: 20.0, y: 26.2, kind: `trophy_case`, scale: 0.88, variant: 0 },
+      { id: G(`ror_hearth`), x: 18.5, y: 29.2, kind: `fireplace_hearth`, scale: 0.9, variant: 0 },
+      { id: G(`ror_fc`), x: 18.5, y: 27.2, kind: `floating_candles`, scale: 0.94, variant: 1 }
+    );
+    shrines.push({ id: G(`shr_ror`), x: 20.0, y: 28.4, name: `Altar da Sala Precisa`, blessing: `heal`, used: false, corrupted: false });
+    chests.push({ id: G(`c_ror`), x: 18.5, y: 28.2, opened: false, locked: false, gold: 300, items: [{ ...ni(si), id: G(`ror_wpn`), qty: 1 }, { ...ni(li), id: G(`ror_arm`), qty: 1 }, { ...ni(ui), id: G(`ror_amu`), qty: 1 }] });
+  }
+
+  let npcs = npcDefs.map((d, idx) => ({
+    id: G(`cas_npc`), name: d.name, title: d.title, faction: d.faction, temperament: d.temperament,
+    spriteKind: d.spriteKind, palette: d.palette,
+    homeBounds: { minX: d.minX, maxX: d.maxX, minY: d.minY, maxY: d.maxY },
+    x: d.x, y: d.y, homeX: d.x, homeY: d.y, facingAngle: Math.PI * 0.5,
+    wanderTimer: 2 + idx * 0.4, wanderAngle: 0, isMoving: false,
+    hp: 160, maxHp: 160, disposition: 72, hostile: false, dead: false, anim: `IDLE`, animTimer: 0,
+    greeting: d.greeting,
+    rumor: secretObj ? `Dizem os quadros antigos que uma parede secreta se abre diante de quem busca ${secretObj.label}.` : `O Castelo de Hogwarts liga seus quatro n\xEDveis pela Grande Escadaria.`,
+    secretHint: secretObj ? `Examine a parede rachada em (${secretObj.x}, ${secretObj.y}) para revelar ${secretObj.label}!` : `A Grande Escadaria conecta todos os andares de Hogwarts.`,
+    secretTarget: secretObj || { x: 16, y: 2, label: `Escadaria` },
+    trainSkill: d.trainSkill || `destruction`, trainCost: 40, isPriest: !!d.isPriest,
+    shopItems: mi(levelNum, !!d.shopFull),
+    appearance: { hairColor: `#4a3222`, skinTone: `#e8c3a5`, scale: 0.94, role: d.title },
+    memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` }
+  }));
+
+  for (let py = Math.max(0, Math.floor(spawnY) - 3); py <= Math.min(H - 1, Math.floor(spawnY) + 3); py++) {
+    for (let px = Math.max(0, Math.floor(spawnX) - 3); px <= Math.min(W - 1, Math.floor(spawnX) + 3); px++) explored[py][px] = true;
+  }
+
+  return {
+    floor: {
+      depth: levelNum,
+      name: floorName,
+      theme: `castle`,
+      isCastle: true,
+      castleLevel: levelNum,
+      kingdomId: `daggerford`,
+      width: W,
+      height: H,
+      tiles,
+      explored,
+      openDoors,
+      rooms,
+      floorKindMap,
+      ceilKindMap,
+      spawnX,
+      spawnY,
+      spawnAngle,
+      returnFromAboveX,
+      returnFromAboveY,
+      stairsDown,
+      stairsUpPrompt,
+      chests,
+      shrines,
+      torches,
+      craftingStations,
+      worldProps,
+      npcs,
+      enemies: []
+    },
+    newQuests: []
+  };
+}
 function _i(e2, t2 = [], n2) {
   if (e2 === 0) return hi(t2);
+  if (n2?.isCastle || n2?.theme === `castle`) return buildCastleFloor(e2, t2);
   let r2 = Array.from({ length: 29 }, () => Array(29).fill(1)), i2 = Array.from({ length: 29 }, () => Array(29).fill(false)), a2 = n2?.theme, o2 = e2 === 1 ? a2 || `catacomb` : e2 === 2 ? a2 === `obsidian_abyss` ? `obsidian_abyss` : `crimson_keep` : e2 === 3 ? `bone_sanctum` : `obsidian_abyss`, s2 = o2 === `catacomb` ? 1 : o2 === `crimson_keep` ? 3 : o2 === `bone_sanctum` ? 2 : 9;
   for (let e3 = 0; e3 < 29; e3++) for (let t3 = 0; t3 < 29; t3++) r2[e3][t3] = s2;
   let c2 = [], l2 = 8 + Math.min(4, e2), u2 = (e3, t3, n3, r3) => c2.some((i3) => e3 <= i3.x + i3.w + 1 && e3 + n3 + 1 >= i3.x && t3 <= i3.y + i3.h + 1 && t3 + r3 + 1 >= i3.y);
@@ -10558,12 +11785,16 @@ var Oi = class {
     let t2 = hi(e2);
     Object.assign(this.openDoors, t2.floor.openDoors);
     for (let e3 of t2.newQuests) this.pendingQuests.set(e3.id, e3);
-    this.discoveredLocations.set(`daggerford_city`, { id: `daggerford_city`, name: `Daggerford (Pra\xE7a Central)`, kind: `city`, kingdomId: `daggerford`, x: 32.5, y: 35.5 }), this.discoveredLocations.set(`daggerford_temple`, { id: `daggerford_temple`, name: `Templo de Stendarr (Daggerford)`, kind: `temple`, kingdomId: `daggerford`, x: 27.5, y: 38.5 }), this.discoveredLocations.set(`daggerford_catacombs_gate`, { id: `daggerford_catacombs_gate`, name: `Port\xE3o das Catacumbas`, kind: `dungeon`, kingdomId: `daggerford`, x: 32.5, y: 16.5 });
+    this.discoveredLocations.set(`daggerford_city`, { id: `daggerford_city`, name: `Daggerford (Pra\xE7a Central)`, kind: `city`, kingdomId: `daggerford`, x: 32.5, y: 35.5 }), this.discoveredLocations.set(`daggerford_temple`, { id: `daggerford_temple`, name: `Templo de Stendarr (Daggerford)`, kind: `temple`, kingdomId: `daggerford`, x: 27.5, y: 38.5 }), this.discoveredLocations.set(`daggerford_castle`, { id: `daggerford_castle`, name: `Castelo de Hogwarts (Daggerford)`, kind: `temple`, kingdomId: `daggerford`, x: 32.5, y: 15.0 }), this.discoveredLocations.set(`daggerford_catacombs_gate`, { id: `daggerford_catacombs_gate`, name: `Port\xE3o das Catacumbas`, kind: `dungeon`, kingdomId: `daggerford`, x: 7.5, y: 32.5 });
     for (let e3 = 0; e3 < 2; e3++) for (let n2 = 0; n2 < 2; n2++) {
       let r2 = `${n2},${e3}`, i2 = n2 * 32, a2 = e3 * 32, o2 = [], s2 = [], c2 = [], l2 = [];
       for (let e4 = 0; e4 < 32; e4++) o2.push(t2.floor.tiles[a2 + e4].slice(i2, i2 + 32)), s2.push(t2.floor.elevation[a2 + e4].slice(i2, i2 + 32)), c2.push(t2.floor.biomes[a2 + e4].slice(i2, i2 + 32)), l2.push(t2.floor.explored[a2 + e4].slice(i2, i2 + 32));
-      let u2 = (e4, t3) => e4 >= i2 && e4 < i2 + 32 && t3 >= a2 && t3 < a2 + 32, d2 = [];
-      u2(t2.floor.stairsDown.x, t2.floor.stairsDown.y) && d2.push({ id: `daggerford_catacombs`, x: t2.floor.stairsDown.x, y: t2.floor.stairsDown.y, name: `Catacumbas de Daggerford`, kingdomId: `daggerford`, theme: `catacomb` }), this.chunks.set(r2, { cx: n2, cy: e3, key: r2, kingdomId: `daggerford`, poiType: `daggerford`, poiName: `Daggerford`, tiles: o2, elevation: s2, biomes: c2, explored: l2, npcs: t2.floor.npcs.filter((e4) => u2(e4.x, e4.y)), enemies: t2.floor.enemies.filter((e4) => u2(e4.x, e4.y)), chests: t2.floor.chests.filter((e4) => u2(e4.x, e4.y)), shrines: t2.floor.shrines.filter((e4) => u2(e4.x, e4.y)), torches: t2.floor.torches.filter((e4) => u2(e4.x, e4.y)), trees: (t2.floor.trees ?? []).filter((e4) => u2(e4.x, e4.y)), worldProps: (t2.floor.worldProps ?? []).filter((e4) => u2(e4.x, e4.y)), animals: (t2.floor.animals ?? []).filter((e4) => u2(e4.x, e4.y)), harvestNodes: (t2.floor.harvestNodes ?? []).filter((e4) => u2(e4.x, e4.y)), craftingStations: (t2.floor.craftingStations ?? []).filter((e4) => u2(e4.x, e4.y)), interiors: (t2.floor.interiors ?? []).filter((e4) => u2(e4.x, e4.y)), portals: d2, rooms: t2.floor.rooms.filter((e4) => u2(e4.cx, e4.cy)) });
+      let u2 = (e4, t3) => e4 >= i2 && e4 < i2 + 32 && t3 >= a2 && t3 < a2 + 32;
+      let boxOverlap = (x0, y0, x1, y1) => !(x1 < i2 || x0 >= i2 + 32 || y1 < a2 || y0 >= a2 + 32);
+      let d2 = (t2.floor.portals ?? []).filter((e4) => u2(e4.x, e4.y));
+      let csList = (t2.floor.castleStructures ?? []).filter((st) => st.cx !== void 0 ? boxOverlap(st.cx - (st.r || 1), st.cy - (st.r || 1), st.cx + (st.r || 1), st.cy + (st.r || 1)) : boxOverlap(st.x0, st.y0, st.x1, st.y1));
+      let czList = (t2.floor.castleZones ?? []).filter((z) => boxOverlap(z.x, z.y, z.x + z.w, z.y + z.h));
+      this.chunks.set(r2, { cx: n2, cy: e3, key: r2, kingdomId: `daggerford`, poiType: `daggerford`, poiName: `Daggerford`, tiles: o2, elevation: s2, biomes: c2, explored: l2, npcs: t2.floor.npcs.filter((e4) => u2(e4.x, e4.y)), enemies: t2.floor.enemies.filter((e4) => u2(e4.x, e4.y)), chests: t2.floor.chests.filter((e4) => u2(e4.x, e4.y)), shrines: t2.floor.shrines.filter((e4) => u2(e4.x, e4.y)), torches: t2.floor.torches.filter((e4) => u2(e4.x, e4.y)), trees: (t2.floor.trees ?? []).filter((e4) => u2(e4.x, e4.y)), worldProps: (t2.floor.worldProps ?? []).filter((e4) => u2(e4.x, e4.y)), animals: (t2.floor.animals ?? []).filter((e4) => u2(e4.x, e4.y)), harvestNodes: (t2.floor.harvestNodes ?? []).filter((e4) => u2(e4.x, e4.y)), craftingStations: (t2.floor.craftingStations ?? []).filter((e4) => u2(e4.x, e4.y)), interiors: (t2.floor.interiors ?? []).filter((e4) => !(e4.x + e4.w <= i2 || e4.x >= i2 + 32 || e4.y + e4.h <= a2 || e4.y >= a2 + 32)), cityForts: (t2.floor.cityForts ?? []).filter((e4) => !(e4.x1 < i2 || e4.x0 >= i2 + 32 || e4.y1 < a2 || e4.y0 >= a2 + 32)), portals: d2, castleStructures: csList, castleZones: czList, rooms: t2.floor.rooms.filter((e4) => u2(e4.cx, e4.cy)) });
     }
   }
   getStarterQuests() {
@@ -10613,40 +11844,57 @@ var Oi = class {
       let n3 = Math.floor(z(e2, t2, this.seed + 43) * l2.dungeonNames.length);
       v2 = l2.dungeonNames[n3 % l2.dungeonNames.length];
     }
-    let y2 = [], b2 = [], x2 = [], S2 = [], C2 = [], w2 = [], T2 = [], E2 = [], D2 = [], O2 = [], k2 = [], A2 = [], j2 = [], M2 = Math.max(1, Math.min(5, Math.floor(Math.hypot(e2, t2) / 2)));
+    let y2 = [], b2 = [], x2 = [], S2 = [], C2 = [], w2 = [], T2 = [], E2 = [], D2 = [], O2 = [], k2 = [], A2 = [], j2 = [], CF2 = [], M2 = Math.max(1, Math.min(5, Math.floor(Math.hypot(e2, t2) / 2)));
     if (_2 === `city`) {
       let n3 = Math.max(0.56, Math.min(1.15, Number(m2.toFixed(2))));
-      for (let e3 = 2; e3 <= 29; e3++) for (let t3 = 2; t3 <= 29; t3++) {
-        let r4 = Math.max(4 - t3, t3 - 27, 4 - e3, e3 - 27, 0);
+      for (let e3 = 1; e3 <= 30; e3++) for (let t3 = 1; t3 <= 30; t3++) {
+        let r4 = Math.max(2 - t3, t3 - 29, 2 - e3, e3 - 29, 0);
         if (r4 === 0) d2[e3][t3] = n3, f2[e3][t3] = `city`;
         else {
           let i3 = Math.min(1, r4 / 2);
           d2[e3][t3] = Number((n3 * (1 - i3) + d2[e3][t3] * i3).toFixed(3));
         }
       }
-      for (let e3 = 3; e3 <= 28; e3++) for (let t3 = 3; t3 <= 28; t3++) t3 !== 3 && t3 !== 28 && e3 !== 3 && e3 !== 28 || t3 >= 15 && t3 <= 16 || e3 >= 15 && e3 <= 16 || (u2[e3][t3] = l2.wallTile);
+      for (let e3 = 2; e3 <= 29; e3++) for (let t3 = 2; t3 <= 29; t3++) t3 !== 2 && t3 !== 29 && e3 !== 2 && e3 !== 29 || t3 >= 15 && t3 <= 16 || e3 >= 15 && e3 <= 16 || (u2[e3][t3] = 14);
+      CF2.push({ x0: i2 + 2, y0: a2 + 2, x1: i2 + 29, y1: a2 + 29, gx0: i2 + 15, gx1: i2 + 16, gy0: a2 + 15, gy1: a2 + 16, kingdomId: c2 });
       let r3 = [
-        { lx: 5, ly: 5, w: 6, h: 4, doorLx: 8, doorLy: 8, tile: l2.shopTile, tag: `hall`, label: `Taverna de ${v2}` },
-        { lx: 5, ly: 11, w: 6, h: 4, doorLx: 10, doorLy: 12, tile: l2.shopTile, tag: `barracks`, label: `Forja de ${v2}` },
-        { lx: 19, ly: 6, w: 6, h: 5, doorLx: 22, doorLy: 10, tile: l2.shopTile, tag: `shrine`, label: `Santu\xE1rio & Botic\xE1rio de ${v2}` },
-        { lx: 6, ly: 19, w: 6, h: 5, doorLx: 9, doorLy: 19, tile: l2.houseTile, tag: `shrine`, label: `Torre Arcana de ${v2}` },
-        { lx: 19, ly: 19, w: 6, h: 5, doorLx: 22, doorLy: 19, tile: l2.houseTile, tag: `hall`, label: `C\xE2mara C\xEDvica de ${v2}` }
+        { lx: 5, ly: 5, w: 5, h: 6, doorLx: 7, doorLy: 10, frontDir: `S`, modelKey: `tavern`, heightScale: 5.35, tile: l2.shopTile, tag: `hall`, label: `Taverna de ${v2}`, div: { axis: `y`, pos: 3, doorPos: 2, backLabel: `Despensa` } },
+        { lx: 18, ly: 4, w: 5, h: 5, doorLx: 19, doorLy: 8, frontDir: `S`, modelKey: `forge`, heightScale: 5.25, tile: l2.shopTile, tag: `barracks`, label: `Forja de ${v2}` },
+        { lx: 5, ly: 18, w: 5, h: 6, doorLx: 9, doorLy: 20, frontDir: `E`, modelKey: `temple`, heightScale: 5.95, tile: 2, tag: `shrine`, label: `Santu\xE1rio de ${v2}`, div: { axis: `x`, pos: 2, doorPos: 2, backLabel: `Sacristia` } },
+        { lx: 24, ly: 6, w: 5, h: 5, doorLx: 24, doorLy: 8, frontDir: `W`, modelKey: `alchemist`, heightScale: 5.25, tile: l2.houseTile, tag: `shrine`, label: `Torre Arcana de ${v2}` },
+        { lx: 19, ly: 19, w: 5, h: 6, doorLx: 21, doorLy: 19, frontDir: `N`, modelKey: `manor`, heightScale: 5.35, tile: l2.houseTile, tag: `hall`, label: `C\xE2mara C\xEDvica de ${v2}`, div: { axis: `y`, pos: 3, doorPos: 2, backLabel: `Arquivo C\xEDvico` } }
       ];
       r3.forEach((e3, rIdx) => {
-        k2.push({ x: i2 + e3.lx, y: a2 + e3.ly, w: e3.w, h: e3.h });
+        k2.push({ x: i2 + e3.lx, y: a2 + e3.ly, w: e3.w, h: e3.h, modelKey: e3.modelKey, frontDir: e3.frontDir, heightScale: e3.heightScale, doorX: i2 + e3.doorLx, doorY: a2 + e3.doorLy, label: e3.label });
         for (let t3 = e3.ly; t3 < e3.ly + e3.h; t3++) for (let n4 = e3.lx; n4 < e3.lx + e3.w; n4++) {
           let r4 = n4 === e3.lx || n4 === e3.lx + e3.w - 1 || t3 === e3.ly || t3 === e3.ly + e3.h - 1;
           u2[t3][n4] = r4 ? e3.tile : 0;
         }
         u2[e3.doorLy][e3.doorLx] = 4, this.openDoors[`${i2 + e3.doorLx},${a2 + e3.doorLy}`] = 0;
-        j2.push({ id: rIdx + 1, x: i2 + e3.lx + 1, y: a2 + e3.ly + 1, w: e3.w - 2, h: e3.h - 2, cx: i2 + Math.floor(e3.lx + e3.w / 2), cy: a2 + Math.floor(e3.ly + e3.h / 2), doorX: i2 + e3.doorLx, doorY: a2 + e3.doorLy, tag: e3.tag, label: e3.label });
+        if (e3.div) {
+          if (e3.div.axis === `y`) {
+            let dy = e3.ly + e3.div.pos, dxDoor = e3.lx + e3.div.doorPos;
+            for (let nx = e3.lx + 1; nx < e3.lx + e3.w - 1; nx++) u2[dy][nx] = nx === dxDoor ? 4 : 13;
+            this.openDoors[`${i2 + dxDoor},${a2 + dy}`] = 1;
+            j2.push({ id: j2.length + 1, x: i2 + e3.lx + 1, y: a2 + e3.ly + 1, w: e3.w - 2, h: e3.div.pos - 1, cx: i2 + Math.floor(e3.lx + e3.w / 2), cy: a2 + e3.ly + 1, doorX: i2 + dxDoor, doorY: a2 + dy, tag: e3.tag, label: `${e3.label} \xB7 ${e3.div.backLabel}` });
+            j2.push({ id: j2.length + 1, x: i2 + e3.lx + 1, y: a2 + dy + 1, w: e3.w - 2, h: e3.h - e3.div.pos - 2, cx: i2 + Math.floor(e3.lx + e3.w / 2), cy: a2 + dy + 1, doorX: i2 + e3.doorLx, doorY: a2 + e3.doorLy, tag: e3.tag, label: e3.label });
+          } else {
+            let dx = e3.lx + e3.div.pos, dyDoor = e3.ly + e3.div.doorPos;
+            for (let ny = e3.ly + 1; ny < e3.ly + e3.h - 1; ny++) u2[ny][dx] = ny === dyDoor ? 4 : 13;
+            this.openDoors[`${i2 + dx},${a2 + dyDoor}`] = 1;
+            j2.push({ id: j2.length + 1, x: i2 + e3.lx + 1, y: a2 + e3.ly + 1, w: e3.div.pos - 1, h: e3.h - 2, cx: i2 + e3.lx + 1, cy: a2 + Math.floor(e3.ly + e3.h / 2), doorX: i2 + dx, doorY: a2 + dyDoor, tag: e3.tag, label: `${e3.label} \xB7 ${e3.div.backLabel}` });
+            j2.push({ id: j2.length + 1, x: i2 + dx + 1, y: a2 + e3.ly + 1, w: e3.w - e3.div.pos - 2, h: e3.h - 2, cx: i2 + dx + 1, cy: a2 + Math.floor(e3.ly + e3.h / 2), doorX: i2 + e3.doorLx, doorY: a2 + e3.doorLy, tag: e3.tag, label: e3.label });
+          }
+        } else {
+          j2.push({ id: j2.length + 1, x: i2 + e3.lx + 1, y: a2 + e3.ly + 1, w: e3.w - 2, h: e3.h - 2, cx: i2 + Math.floor(e3.lx + e3.w / 2), cy: a2 + Math.floor(e3.ly + e3.h / 2), doorX: i2 + e3.doorLx, doorY: a2 + e3.doorLy, tag: e3.tag, label: e3.label });
+        }
         C2.push({ x: i2 + e3.lx + 1.35, y: a2 + e3.ly + 1.35, phase: rIdx * 0.9 });
-        T2.push({ id: K(`tbl_c`), x: i2 + e3.lx + 2.1, y: a2 + e3.ly + 1.8, kind: `tavern_table`, scale: 0.62, variant: rIdx % 2 });
+        T2.push({ id: K(`tbl_c`), x: i2 + e3.lx + 1.8, y: a2 + e3.ly + 1.6, kind: `tavern_table`, scale: 0.62, variant: rIdx % 2 });
       });
       for (let [e3, t3] of [[13.5, 13.5], [18.5, 13.5], [13.5, 18.5], [18.5, 18.5]]) T2.push({ id: K(`lamp_c`), x: i2 + e3, y: a2 + t3, kind: `lamp_post`, scale: 1.25, variant: 0 });
-      C2.push({ x: i2 + 14.5, y: a2 + 4.2, phase: 0.4 }, { x: i2 + 17.5, y: a2 + 4.2, phase: 2.1 }), O2.push({ id: K(`st_alc`), x: i2 + 23.2, y: a2 + 8.0, name: `Mesa de Alquimia`, kind: `alchemy` }, { id: K(`st_frg`), x: i2 + 7.4, y: a2 + 12.6, name: `Bigorna da Forja`, kind: `forge` }), S2.push({ id: K(`shrine_c`), x: i2 + 20.8, y: a2 + 8.0, name: `Altar de ${v2}`, blessing: `heal`, used: false, corrupted: false }), x2.push({ id: K(`chest_c`), x: i2 + 20.6, y: a2 + 22.0, opened: false, locked: true, gold: 45 + M2 * 25, items: [{ id: K(`pot_c`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }] });
-      let o3 = i2 + 16, s3 = a2 + 1;
-      u2[1][16] = 7, u2[1][15] = l2.wallTile, u2[1][17] = l2.wallTile, u2[0][16] = l2.wallTile;
+      C2.push({ x: i2 + 14.5, y: a2 + 4.2, phase: 0.4 }, { x: i2 + 17.5, y: a2 + 4.2, phase: 2.1 }), O2.push({ id: K(`st_alc`), x: i2 + 26.8, y: a2 + 7.5, name: `Mesa de Alquimia`, kind: `alchemy` }, { id: K(`st_frg`), x: i2 + 21.0, y: a2 + 6.5, name: `Bigorna da Forja`, kind: `forge` }), S2.push({ id: K(`shrine_c`), x: i2 + 8.8, y: a2 + 22.8, name: `Altar de ${v2}`, blessing: `heal`, used: false, corrupted: false }), x2.push({ id: K(`chest_c`), x: i2 + 20.6, y: a2 + 23.2, opened: false, locked: true, gold: 45 + M2 * 25, items: [{ id: K(`pot_c`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }] });
+      let o3 = i2 + 23, s3 = a2 + 1;
+      u2[1][23] = 7, u2[1][22] = l2.ruinTile, u2[1][24] = l2.ruinTile, u2[0][23] = l2.ruinTile, d2[1][23] = n3, d2[1][22] = n3, d2[1][24] = n3;
       let p3 = `crypt_${e2}_${t2}`;
       A2.push({ id: p3, x: o3, y: s3, name: `Cripta de ${v2}`, kingdomId: c2, theme: l2.dungeonTheme });
       let h3 = [`innkeeper`, `blacksmith`, `priestess`, `alchemist`, `scribe`, `hunter`, `noble_woman`, `townsfolk_elder`, `peasant_woman`, `peasant_man`, `warrior`], g3 = l2.enemyPool[0], _3 = K(`q_boss`), w3 = K(`quest_k`), E3 = i2 + 29.5, D3 = a2 + 29.5;
@@ -10654,16 +11902,20 @@ var Oi = class {
       let j3 = [`gold`, `crimson`, `cobalt`, `emerald`, `violet`], ee3 = [`#3b281c`, `#1c1917`, `#c59b47`, `#8e3a24`, `#8e959e`], N2 = [`#eac2a4`, `#c98e68`, `#f0d8c8`, `#7d5238`, `#d6a481`], bStart = Math.abs(e2 * 3 + t2 * 7) % h3.length;
       for (let n4 = 0; n4 < 5; n4++) {
         let r4 = K(`knpc`), c3 = l2.npcNames[(Math.abs(e2 * 3 + t2 * 5) + n4) % l2.npcNames.length], u3 = n4 === 1, d3 = n4 === 2, f3 = n4 === 3, p4 = `${u3 ? `Ferreiro ` : d3 ? `Sacerdote ` : f3 ? `Encantador ` : n4 === 0 ? `Estalajadeiro ` : `Conselheiro `}${c3}`, m3 = `${r3[n4].label} \xB7 ${l2.name}`, b3 = h3[(bStart + n4) % h3.length], x3 = j3[(n4 + Math.abs(e2 * 2 + t2)) % j3.length], hDef = r3[n4], S3 = i2 + hDef.lx + hDef.w * 0.56, C3 = a2 + hDef.ly + hDef.h * 0.54, T3;
-        if (n4 === 2) S3 = i2 + hDef.lx + 3.0, C3 = a2 + hDef.ly + 3.1;
+        if (hDef.div) {
+          if (hDef.div.axis === `y`) C3 = a2 + hDef.ly + hDef.div.pos + 1.45;
+          else S3 = i2 + hDef.lx + hDef.div.pos + 1.45;
+        }
+        if (n4 === 2) S3 = i2 + hDef.lx + 3.6, C3 = a2 + hDef.ly + 2.6;
         let hb = { minX: i2 + hDef.lx + 1.25, maxX: i2 + hDef.lx + hDef.w - 1.25, minY: a2 + hDef.ly + 1.25, maxY: a2 + hDef.ly + hDef.h - 1.25 };
-        n4 === 0 && (T3 = w3, this.pendingQuests.set(w3, { id: w3, title: `Amea\xE7a \xE0s Portas de ${v2}`, description: `${c3} pede que voc\xEA derrote o L\xEDder ${g3.name} rondando os arredores de ${v2} (${Math.floor(E3)}, ${Math.floor(D3)}).`, giverNpcId: r4, giverName: `${c3} (${v2})`, faction: l2.primaryFaction, floorDepth: 0, kind: `bounty`, targetId: _3, targetName: `L\xEDder ${g3.name}`, targetX: Math.floor(E3), targetY: Math.floor(D3), progress: 0, goal: 1, status: `active`, rewardGold: 140 + M2 * 45, rewardXp: 120 + M2 * 35 })), y2.push({ id: r4, name: `${p4} de ${v2}`, title: m3, faction: l2.primaryFaction, temperament: n4 === 1 ? `mercenario` : n4 === 2 || n4 === 3 ? `erudito` : n4 === 4 ? `nobre` : `ladino`, spriteKind: b3, palette: x3, homeBounds: hb, x: S3, y: C3, homeX: S3, homeY: C3, facingAngle: Math.PI * 0.5, wanderTimer: 1.5 + n4 * 0.7, wanderAngle: Math.random() * Math.PI * 2, isMoving: false, hp: 110 + M2 * 15, maxHp: 110 + M2 * 15, disposition: 56, hostile: false, dead: false, anim: `IDLE`, animTimer: Math.random() * 2, greeting: u3 ? `Bem-vindo \xE0 minha forja de ${v2}! Traga a\xE7o gasto que eu o reparo e tempero na hora.` : f3 ? `As energias de ${l2.name} fluem fortes nesta torre. Traga ess\xEAncias se quiser encantar seu equipamento.` : `Bem-vindo a ${hDef.label}, viajante! Estas terras pertencem a ${l2.name}.`, rumor: `H\xE1 ru\xEDnas antigas e masmorras escondidas al\xE9m das estradas de ${v2}.`, secretHint: `A entrada da Cripta de ${v2} fica logo ao norte da muralha em (${o3}, ${s3}).`, secretTarget: { x: o3, y: s3, label: `Cripta de ${v2}` }, trainSkill: n4 === 0 ? `mercantile` : u3 ? `heavyArms` : d3 ? `restoration` : f3 ? `destruction` : `longBlade`, trainCost: 42 + M2 * 10, isPriest: d3, isBlacksmith: u3, isEnchanter: f3, appearance: { hairColor: ee3[(n4 + Math.abs(e2)) % ee3.length], skinTone: N2[(n4 + Math.abs(t2)) % N2.length], scale: 0.9, role: m3 }, shopItems: Di(n4 === 0 || u3 || n4 === 4), questId: T3, memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` } });
+        n4 === 0 && (T3 = w3, this.pendingQuests.set(w3, { id: w3, title: `Amea\xE7a \xE0s Portas de ${v2}`, description: `${c3} pede que voc\xEA derrote o L\xEDder ${g3.name} rondando os arredores de ${v2} (${Math.floor(E3)}, ${Math.floor(D3)}).`, giverNpcId: r4, giverName: `${c3} (${v2})`, faction: l2.primaryFaction, floorDepth: 0, kind: `bounty`, targetId: _3, targetName: `L\xEDder ${g3.name}`, targetX: Math.floor(E3), targetY: Math.floor(D3), progress: 0, goal: 1, status: `active`, rewardGold: 140 + M2 * 45, rewardXp: 120 + M2 * 35 })), y2.push({ id: r4, name: `${p4} de ${v2}`, title: m3, faction: l2.primaryFaction, temperament: n4 === 1 ? `mercenario` : n4 === 2 || n4 === 3 ? `erudito` : n4 === 4 ? `nobre` : `ladino`, spriteKind: b3, palette: x3, homeBounds: hb, doorX: i2 + hDef.doorLx, doorY: a2 + hDef.doorLy, x: S3, y: C3, homeX: S3, homeY: C3, facingAngle: Math.PI * 0.5, wanderTimer: 1.5 + n4 * 0.7, wanderAngle: Math.random() * Math.PI * 2, isMoving: false, hp: 110 + M2 * 15, maxHp: 110 + M2 * 15, disposition: 56, hostile: false, dead: false, anim: `IDLE`, animTimer: Math.random() * 2, greeting: u3 ? `Bem-vindo \xE0 minha forja de ${v2}! Traga a\xE7o gasto que eu o reparo e tempero na hora.` : f3 ? `As energias de ${l2.name} fluem fortes nesta torre. Traga ess\xEAncias se quiser encantar seu equipamento.` : `Bem-vindo a ${hDef.label}, viajante! Estas terras pertencem a ${l2.name}.`, rumor: `H\xE1 ru\xEDnas antigas e masmorras escondidas al\xE9m das estradas de ${v2}.`, secretHint: `A entrada da Cripta de ${v2} fica logo ao norte da muralha em (${o3}, ${s3}).`, secretTarget: { x: o3, y: s3, label: `Cripta de ${v2}` }, trainSkill: n4 === 0 ? `mercantile` : u3 ? `heavyArms` : d3 ? `restoration` : f3 ? `destruction` : `longBlade`, trainCost: 42 + M2 * 10, isPriest: d3, isBlacksmith: u3, isEnchanter: f3, appearance: { hairColor: ee3[(n4 + Math.abs(e2)) % ee3.length], skinTone: N2[(n4 + Math.abs(t2)) % N2.length], scale: 0.9, role: m3 }, shopItems: Di(n4 === 0 || u3 || n4 === 4), questId: T3, memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` } });
       }
     } else if (_2 === `temple`) {
       let n3 = Math.max(0.55, Math.min(1.25, Number(m2.toFixed(2))));
       for (let e3 = 10; e3 <= 22; e3++) for (let t3 = 10; t3 <= 22; t3++) d2[e3][t3] = n3, f2[e3][t3] = `temple`;
-      k2.push({ x: i2 + 12, y: a2 + 12, w: 9, h: 9 });
+      k2.push({ x: i2 + 12, y: a2 + 12, w: 9, h: 9, doorX: i2 + 16, doorY: a2 + 20, frontDir: `S`, label: v2 });
       for (let e3 = 12; e3 <= 20; e3++) for (let t3 = 12; t3 <= 20; t3++) t3 === 12 || t3 === 20 || e3 === 12 || e3 === 20 ? u2[e3][t3] = 2 : t3 !== 14 && t3 !== 18 || e3 !== 14 && e3 !== 18 || (u2[e3][t3] = 12);
-      u2[20][16] = 4, this.openDoors[`${i2 + 16},${a2 + 20}`] = 0, S2.push({ id: K(`shrine_t`), x: i2 + 16.5, y: a2 + 15.2, name: `Altar de ${v2}`, blessing: `heal`, used: false, corrupted: false }), C2.push({ x: i2 + 14.5, y: a2 + 15.5, phase: 0.4 }, { x: i2 + 18.5, y: a2 + 15.5, phase: 1.8 }, { x: i2 + 15.2, y: a2 + 21.3, phase: 2.9 }, { x: i2 + 17.8, y: a2 + 21.3, phase: 4.1 }), 0, x2.push({ id: K(`chest_t`), x: i2 + 13.5, y: a2 + 13.5, opened: false, locked: false, gold: 40 + M2 * 20, items: [{ id: K(`pot_t`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }, { id: K(`mp_t`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 1 }] });
+      u2[20][16] = 4, this.openDoors[`${i2 + 16},${a2 + 20}`] = 0, j2.push({ id: j2.length + 1, x: i2 + 13, y: a2 + 13, w: 7, h: 7, cx: i2 + 16, cy: a2 + 16, doorX: i2 + 16, doorY: a2 + 20, tag: `shrine`, label: v2 }), S2.push({ id: K(`shrine_t`), x: i2 + 16.5, y: a2 + 15.2, name: `Altar de ${v2}`, blessing: `heal`, used: false, corrupted: false }), C2.push({ x: i2 + 14.5, y: a2 + 15.5, phase: 0.4 }, { x: i2 + 18.5, y: a2 + 15.5, phase: 1.8 }, { x: i2 + 15.2, y: a2 + 21.3, phase: 2.9 }, { x: i2 + 17.8, y: a2 + 21.3, phase: 4.1 }), 0, x2.push({ id: K(`chest_t`), x: i2 + 13.5, y: a2 + 13.5, opened: false, locked: false, gold: 40 + M2 * 20, items: [{ id: K(`pot_t`), name: `Po\xE7\xE3o de Vitalidade`, kind: `potion_hp`, description: `Restaura 45 pontos de Vida.`, value: 35, power: 45, qty: 2 }, { id: K(`mp_t`), name: `Elixir de Magicka`, kind: `potion_mp`, description: `Restaura 45 pontos de Mana.`, value: 38, power: 45, qty: 1 }] });
       let r3 = l2.npcNames[Math.abs(e2 * 5 + t2 * 3) % l2.npcNames.length];
       y2.push({ id: K(`priest`), name: `Sacerdote ${r3}`, title: `Guardi\xE3o de ${v2} \xB7 ${l2.name}`, faction: `ordem_vigilia`, temperament: `erudito`, spriteKind: Math.abs(e2 + t2) % 2 == 0 ? `noble_woman` : `townsfolk_elder`, palette: `cobalt`, x: i2 + 16.5, y: a2 + 17.2, homeX: i2 + 16.5, homeY: a2 + 17.2, facingAngle: Math.PI * 0.5, wanderTimer: 999, wanderAngle: Math.PI * 0.5, isMoving: false, hp: 130, maxHp: 130, disposition: 68, hostile: false, dead: false, anim: `IDLE`, animTimer: 0, greeting: `Paz dos Divinos, peregrino. ${v2} oferece abrigo, cura e instru\xE7\xE3o espiritual aos viajantes de ${l2.name}.`, rumor: `Este templo guarda a antiga fonte de b\xEAn\xE7\xE3os; nenhum morto-vivo ousa cruzar seus portais.`, secretHint: `As estradas de ${l2.name} ligam santu\xE1rios antigos a cidades fortificadas e ru\xEDnas esquecidas.`, trainSkill: `restoration`, trainCost: 35, isPriest: true, shopItems: Di(false), memory: { metCount: 0, insulted: false, intimidated: false, bribed: false, persuadedCooldown: 0, secretShared: false, questOffered: false, lastReaction: `` } });
     } else if (_2 === `ruins`) {
@@ -10715,7 +11967,7 @@ var Oi = class {
         E2.push({ id: K(`ani`), name: c3.name, kind: c3.kind, x: i2 + r4 + 0.5, y: a2 + s3 + 0.5, hp: c3.hp, maxHp: c3.hp, aggressive: c3.aggressive, dead: false, angle: Math.random() * Math.PI * 2, wanderTimer: 1 + Math.random() * 2, isMoving: Math.random() < 0.6, animTime: Math.random() * 3, attackCooldown: 0 });
       }
     }
-    let ee2 = { cx: e2, cy: t2, key: n2, kingdomId: c2, poiType: _2, poiName: v2, tiles: u2, elevation: d2, biomes: f2, explored: p2, npcs: y2, enemies: b2, chests: x2, shrines: S2, torches: C2, trees: w2, worldProps: T2, animals: E2, harvestNodes: D2, craftingStations: O2, interiors: k2, portals: A2, rooms: j2 };
+    let ee2 = { cx: e2, cy: t2, key: n2, kingdomId: c2, poiType: _2, poiName: v2, tiles: u2, elevation: d2, biomes: f2, explored: p2, npcs: y2, enemies: b2, chests: x2, shrines: S2, torches: C2, trees: w2, worldProps: T2, animals: E2, harvestNodes: D2, craftingStations: O2, interiors: k2, cityForts: CF2, portals: A2, rooms: j2 };
     if (this.chunks.set(n2, ee2), _2 === `city` || _2 === `temple` || _2 === `ruins` || _2 === `dungeon`) {
       let e3 = _2 === `city` || _2 === `temple` ? i2 + 16.5 : i2 + 15.5, t3 = _2 === `city` ? a2 + 16.5 : _2 === `temple` ? a2 + 21.5 : a2 + 18.5;
       this.discoveredLocations.set(`poi_${n2}`, { id: `poi_${n2}`, name: v2 || l2.name, kind: _2, kingdomId: c2, x: e3, y: t3 });
@@ -10725,7 +11977,7 @@ var Oi = class {
   syncActiveWindow(e2, t2) {
     let n2 = Math.floor(e2 / 32), r2 = Math.floor(t2 / 32), i2 = `${n2},${r2}`, a2 = this.getOrCreateChunk(n2, r2);
     if (this.activeKey === i2 && this.activeFloor) return { floor: this.activeFloor, changed: false, currentChunk: a2 };
-    let o2 = (n2 - 1) * 32, s2 = (r2 - 1) * 32, c2 = Array.from({ length: 96 }, () => Array(96).fill(0)), l2 = Array.from({ length: 96 }, () => Array(96).fill(0.5)), u2 = Array.from({ length: 96 }, () => Array(96).fill(`plains`)), d2 = Array.from({ length: 96 }, () => Array(96).fill(false)), f2 = [], p2 = [], m2 = [], h2 = [], g2 = [], _2 = [], v2 = [], y2 = [], b2 = [], x2 = [], S2 = [], C2 = [], w2 = [];
+    let o2 = (n2 - 1) * 32, s2 = (r2 - 1) * 32, c2 = Array.from({ length: 96 }, () => Array(96).fill(0)), l2 = Array.from({ length: 96 }, () => Array(96).fill(0.5)), u2 = Array.from({ length: 96 }, () => Array(96).fill(`plains`)), d2 = Array.from({ length: 96 }, () => Array(96).fill(false)), f2 = [], p2 = [], m2 = [], h2 = [], g2 = [], _2 = [], v2 = [], y2 = [], b2 = [], x2 = [], S2Map = /* @__PURE__ */ new Map(), C2Map = /* @__PURE__ */ new Map(), w2 = [], cfMap = /* @__PURE__ */ new Map(), csMap = /* @__PURE__ */ new Map(), czSeen = /* @__PURE__ */ new Set(), czList = [];
     for (let e3 = -1; e3 <= 1; e3++) for (let t3 = -1; t3 <= 1; t3++) {
       let i3 = this.getOrCreateChunk(n2 + t3, r2 + e3), a3 = (t3 + 1) * 32, o3 = (e3 + 1) * 32;
       for (let e4 = 0; e4 < 32; e4++) {
@@ -10735,9 +11987,14 @@ var Oi = class {
           c2[t4][r3] = i3.tiles[e4][n3], l2[t4][r3] = i3.elevation[e4][n3], u2[t4][r3] = i3.biomes[e4][n3], d2[t4][r3] = i3.explored[e4][n3];
         }
       }
-      f2.push(...i3.npcs), p2.push(...i3.enemies), m2.push(...i3.chests), h2.push(...i3.shrines), g2.push(...i3.torches), _2.push(...i3.trees), v2.push(...i3.worldProps), y2.push(...i3.animals), b2.push(...i3.harvestNodes), x2.push(...i3.craftingStations), S2.push(...i3.interiors), C2.push(...i3.portals), w2.push(...i3.rooms);
+      f2.push(...i3.npcs), p2.push(...i3.enemies), m2.push(...i3.chests), h2.push(...i3.shrines), g2.push(...i3.torches), _2.push(...i3.trees), v2.push(...i3.worldProps), y2.push(...i3.animals), b2.push(...i3.harvestNodes), x2.push(...i3.craftingStations), w2.push(...i3.rooms);
+      for (let iq of (i3.interiors ?? [])) S2Map.set(`${iq.x},${iq.y},${iq.w},${iq.h}`, iq);
+      for (let pt of (i3.portals ?? [])) C2Map.set(pt.id || `${pt.x},${pt.y}`, pt);
+      for (let cf of (i3.cityForts ?? [])) cfMap.set(`${cf.x0},${cf.y0}`, cf);
+      for (let cs of (i3.castleStructures ?? [])) csMap.set(cs.id, cs);
+      for (let cz of (i3.castleZones ?? [])) if (!czSeen.has(cz.id)) { czSeen.add(cz.id); czList.push(cz); }
     }
-    let T2 = Le[a2.kingdomId], E2 = { depth: 0, name: a2.poiName ? `${a2.poiName} \xB7 ${T2.name}` : T2.name, theme: `city`, kingdomId: a2.kingdomId, isInfinite: true, originX: o2, originY: s2, width: 96, height: 96, tiles: c2, explored: d2, openDoors: this.openDoors, rooms: w2, spawnX: 32.5, spawnY: 36.2, spawnAngle: -Math.PI / 2, stairsDown: { x: 32, y: 17 }, chests: m2, shrines: h2, torches: g2, npcs: f2, enemies: p2, elevation: l2, biomes: u2, waterLevel: 0.28, trees: _2, worldProps: v2, animals: y2, harvestNodes: b2, craftingStations: x2, interiors: S2, portals: C2 };
+    let T2 = Le[a2.kingdomId], E2 = { depth: 0, name: a2.poiName ? `${a2.poiName} \xB7 ${T2.name}` : T2.name, theme: `city`, kingdomId: a2.kingdomId, isInfinite: true, originX: o2, originY: s2, width: 96, height: 96, tiles: c2, explored: d2, openDoors: this.openDoors, rooms: w2, spawnX: 32.5, spawnY: 36.2, spawnAngle: -Math.PI / 2, stairsDown: { x: 6, y: 32 }, chests: m2, shrines: h2, torches: g2, npcs: f2, enemies: p2, elevation: l2, biomes: u2, waterLevel: 0.28, trees: _2, worldProps: v2, animals: y2, harvestNodes: b2, craftingStations: x2, interiors: Array.from(S2Map.values()), cityForts: Array.from(cfMap.values()), portals: Array.from(C2Map.values()), castleStructures: Array.from(csMap.values()), castleZones: czList };
     return this.activeKey = i2, this.activeFloor = E2, { floor: E2, changed: true, currentChunk: a2 };
   }
 };
@@ -10925,36 +12182,612 @@ function zkRockHash(x2, y2) {
   return (h2 ^ h2 >>> 16) >>> 0;
 }
 globalThis.zkHouses = [];
+globalThis.zkHouseModels = {};
 if (typeof window < `u`) {
-  Promise.all(Array.from({ length: 30 }, function(_2, i2) {
-    return Fi(i2 < 18 ? "./assets/zk_house_" + i2 + ".png" : "./assets/zk_house2_" + (i2 - 18) + ".png").then(function(im) {
-      var cv = document.createElement("canvas");
-      cv.width = im.naturalWidth;
-      cv.height = im.naturalHeight;
-      cv.getContext("2d").drawImage(im, 0, 0);
-      return cv;
+  let houseUrls = {
+    tavern: `./assets/aistudio/image_18dc4f23_67e31ebe.jpg`,
+    forge: `./src/assets/images/house_forge_views_1797264244470.jpg`,
+    manor: `./src/assets/images/house_manor_views_1797264246043.jpg`,
+    cottage: `./src/assets/images/house_cottage_views_1797264247505.jpg`,
+    temple: `./src/assets/images/house_temple_views_1797264247856.jpg`,
+    alchemist: `./src/assets/images/house_alchemist_views_1797264250488.jpg`
+  };
+  let extract4Views = (im, modelKey) => {
+    let w = im.naturalWidth, h = im.naturalHeight;
+    let cv = document.createElement(`canvas`);
+    cv.width = w, cv.height = h;
+    let cx = cv.getContext(`2d`);
+    cx.drawImage(im, 0, 0);
+    let d = cx.getImageData(0, 0, w, h).data;
+    let mask = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      let r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3];
+      let isMag = a < 40 || (Math.min(r, b) - g > 24 && r > 70 && b > 70 && Math.abs(r - b) < 110);
+      mask[i] = isMag ? 0 : 1;
+    }
+    // Segment strictly on mid-upper story band (45%..70% height) so ground plinths & roof eaves never merge views
+    let colHits = new Uint16Array(w), yBand0 = Math.floor(h * 0.45), yBand1 = Math.floor(h * 0.70);
+    for (let x = 0; x < w; x++) {
+      let cnt = 0;
+      for (let y = yBand0; y < yBand1; y += 2) if (mask[y * w + x]) cnt++;
+      colHits[x] = cnt;
+    }
+    let rawSpans = [], inSpan = false, sx = 0, gap = 0;
+    for (let x = 0; x < w; x++) {
+      if (colHits[x] > 5) {
+        if (!inSpan) { inSpan = true; sx = x; }
+        gap = 0;
+      } else if (inSpan) {
+        gap++;
+        if (gap > 14) {
+          if (x - gap - sx > w * 0.08) rawSpans.push([sx, x - gap]);
+          inSpan = false;
+        }
+      }
+    }
+    if (inSpan && w - 1 - sx > w * 0.08) rawSpans.push([sx, w - 1]);
+    if (rawSpans.length !== 4) {
+      let q = Math.floor(w / 4);
+      rawSpans = [[0, q - 1], [q, q * 2 - 1], [q * 2, q * 3 - 1], [q * 3, w - 1]];
+    }
+    let yW0 = Math.floor(h * 0.54), yW1 = Math.floor(h * 0.70), bH = Math.max(1, yW1 - yW0 + 1);
+    let viewBoxes = rawSpans.map(([x0, x1]) => {
+      let wx0 = x0, wx1 = x1;
+      while (wx0 < wx1 - 12) {
+        let solid = 0;
+        for (let y = yW0; y <= yW1; y++) if (mask[y * w + wx0]) solid++;
+        if (solid / bH >= 0.80) break;
+        wx0++;
+      }
+      while (wx1 > wx0 + 12) {
+        let solid = 0;
+        for (let y = yW0; y <= yW1; y++) if (mask[y * w + wx1]) solid++;
+        if (solid / bH >= 0.80) break;
+        wx1--;
+      }
+      wx0 += 1;
+      wx1 -= 1;
+      let ww = Math.max(1, wx1 - wx0 + 1);
+      let baseY = h - 1;
+      while (baseY > yW1) {
+        let sol = 0;
+        for (let x = wx0; x <= wx1; x++) if (mask[baseY * w + x]) sol++;
+        if (sol / ww >= 0.90) break;
+        baseY--;
+      }
+      let ridgeY = Math.floor(h * 0.30);
+      for (let y = Math.floor(h * 0.14); y < yW0; y++) {
+        let sol = 0;
+        for (let x = wx0; x <= wx1; x++) if (mask[y * w + x]) sol++;
+        if (sol / ww >= 0.72) { ridgeY = y; break; }
+      }
+      // Measure widest roof eave row (35%..53% height) and dark eave cornice shadow
+      let maxRowW = 0, overhangY = Math.floor(h * 0.47);
+      for (let y = Math.floor(h * 0.35); y <= Math.floor(h * 0.52); y++) {
+        let rc = 0;
+        for (let x = x0; x <= x1; x++) if (mask[y * w + x]) rc++;
+        if (rc > maxRowW) { maxRowW = rc; overhangY = y; }
+      }
+      let eaveY = overhangY, bestL = 999;
+      for (let y = Math.floor(h * 0.45); y <= Math.floor(h * 0.52); y++) {
+        let sumL = 0, cntL = 0;
+        for (let x = wx0 + 10; x <= wx1 - 10; x += 4) {
+          let i = y * w + x;
+          if (!mask[i]) continue;
+          sumL += (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+          cntL++;
+        }
+        if (cntL > 4) {
+          let avgL = sumL / cntL;
+          if (avgL < bestL) { bestL = avgL; eaveY = y; }
+        }
+      }
+      return { x0: wx0, x1: wx1, rawX0: x0, rawX1: x1, ridgeY, overhangY, eaveY, baseY };
     });
-  })).then(function(cs) {
-    globalThis.zkHouses = cs;
-  }).catch(function(e2) {
-    console.warn("Falha ao carregar casas de teste", e2);
+    let isTemple = modelKey === `temple`;
+    let gableAxis = isTemple ? `frontBack` : `sides`;
+    let commonBaseY = Math.min(...viewBoxes.map((b) => b.baseY));
+    let commonEaveY = isTemple
+      ? Math.round((viewBoxes[1].overhangY + viewBoxes[3].overhangY) * 0.5)
+      : Math.round((viewBoxes[0].overhangY + viewBoxes[2].overhangY + viewBoxes[0].eaveY + viewBoxes[2].eaveY) * 0.25);
+    let commonRidgeY = isTemple
+      ? Math.round(h * 0.254)
+      : Math.round((viewBoxes[0].ridgeY + viewBoxes[2].ridgeY) * 0.5);
+    let eaveFrac = Math.max(0.28, Math.min(0.55, (commonEaveY - commonRidgeY) / Math.max(1, commonBaseY - commonRidgeY)));
+    let TEX_W = 192, TEX_H = 192;
+    let despillPixel = (sx2, sy) => {
+      let idx = sy * w + sx2;
+      let r = d[idx * 4], g = d[idx * 4 + 1], b = d[idx * 4 + 2];
+      // Check 2px radius around edge to purge JPG chroma bleed
+      let nearEdge = false;
+      for (let oy = -2; oy <= 2 && !nearEdge; oy++) {
+        let ny = Math.min(h - 1, Math.max(0, sy + oy));
+        for (let ox = -2; ox <= 2; ox++) {
+          let nx = Math.min(w - 1, Math.max(0, sx2 + ox));
+          if (!mask[ny * w + nx]) { nearEdge = true; break; }
+        }
+      }
+      if (nearEdge && Math.min(r, b) > g + 6) {
+        let cap = Math.round(g * 1.05 + 6);
+        r = Math.min(r, cap);
+        b = Math.min(b, cap);
+      }
+      return [r, g, b];
+    };
+    let views = viewBoxes.map((box, vIdx) => {
+      let buf = new Uint32Array(TEX_W * TEX_H);
+      let sw = Math.max(1, box.x1 - box.x0 + 1);
+      let viewTopY = isTemple && (vIdx === 1 || vIdx === 3) ? viewBoxes[vIdx].ridgeY : commonRidgeY;
+      let viewRoofEndY = isTemple && (vIdx === 1 || vIdx === 3) ? viewBoxes[vIdx].overhangY : commonEaveY;
+      let isGableView = gableAxis === `frontBack` ? (vIdx === 0 || vIdx === 2) : (vIdx === 1 || vIdx === 3);
+      let fbR = 110, fbG = 98, fbB = 84, sSumR = 0, sSumG = 0, sSumB = 0, sCnt = 0;
+      let midWallY = Math.floor(commonEaveY + Math.max(20, commonBaseY - commonEaveY) * 0.65);
+      for (let x = box.x0 + 12; x <= box.x1 - 12; x += 4) {
+        let idx = midWallY * w + x;
+        if (mask[idx]) { sSumR += d[idx * 4]; sSumG += d[idx * 4 + 1]; sSumB += d[idx * 4 + 2]; sCnt++; }
+      }
+      if (sCnt > 0) { fbR = (sSumR / sCnt) | 0; fbG = (sSumG / sCnt) | 0; fbB = (sSumB / sCnt) | 0; }
+      for (let ty = 0; ty < TEX_H; ty++) {
+        let vFrac = ty / TEX_H;
+        let sy;
+        if (vFrac <= eaveFrac) {
+          let tRoof = vFrac / Math.max(0.01, eaveFrac);
+          sy = Math.round(viewTopY + tRoof * Math.max(1, viewRoofEndY - viewTopY));
+        } else {
+          let tWall = (vFrac - eaveFrac) / Math.max(0.01, 1 - eaveFrac);
+          sy = Math.round(viewRoofEndY + tWall * Math.max(1, commonBaseY - viewRoofEndY));
+        }
+        sy = Math.min(h - 1, Math.max(0, sy));
+        let inWallBand = vFrac >= eaveFrac;
+        for (let tx = 0; tx < TEX_W; tx++) {
+          let uFrac = tx / TEX_W;
+          let sx2 = Math.min(w - 1, Math.max(0, box.x0 + Math.floor(uFrac * sw)));
+          let idx = sy * w + sx2;
+          if (mask[idx]) {
+            let [r, g, b] = despillPixel(sx2, sy);
+            buf[ty * TEX_W + tx] = (255 << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+          } else {
+            let insideGable = isGableView && vFrac >= eaveFrac * 2 * Math.abs(uFrac - 0.5);
+            if (inWallBand || insideGable) {
+              let r = fbR, g = fbG, b = fbB, found = false, maxOff = inWallBand ? 24 : 12;
+              for (let off = 1; off <= maxOff && !found; off++) {
+                let lx = Math.max(box.x0, sx2 - off), rx = Math.min(box.x1, sx2 + off);
+                if (mask[sy * w + lx]) { [r, g, b] = despillPixel(lx, sy); found = true; }
+                else if (mask[sy * w + rx]) { [r, g, b] = despillPixel(rx, sy); found = true; }
+              }
+              if (!found && !inWallBand) {
+                for (let oy = 1; oy <= 12 && !found; oy++) {
+                  let ny = Math.min(h - 1, sy + oy);
+                  if (mask[ny * w + sx2]) { [r, g, b] = despillPixel(sx2, ny); found = true; }
+                }
+              }
+              if (found && Math.min(r, b) > g + 14) { r = fbR; g = fbG; b = fbB; }
+              buf[ty * TEX_W + tx] = (255 << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+            }
+          }
+        }
+      }
+      return buf;
+    });
+    // Sample 32x32 stone/brick chimney texture & slate/thatch roof texture directly from this sheet
+    let samplePatch32 = (box, u0, u1, y0, y1, fb) => {
+      let out = new Uint32Array(32 * 32);
+      let px0 = Math.floor(box.x0 + u0 * (box.x1 - box.x0)), px1 = Math.floor(box.x0 + u1 * (box.x1 - box.x0));
+      let pw = Math.max(1, px1 - px0 + 1), ph = Math.max(1, y1 - y0 + 1);
+      for (let py = 0; py < 32; py++) {
+        let sy = Math.min(h - 1, Math.max(0, y0 + Math.floor(py / 32 * ph)));
+        for (let px = 0; px < 32; px++) {
+          let sx2 = Math.min(w - 1, Math.max(0, px0 + Math.floor(px / 32 * pw)));
+          if (mask[sy * w + sx2]) {
+            let [r, g, b] = despillPixel(sx2, sy);
+            out[py * 32 + px] = (255 << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+          } else {
+            out[py * 32 + px] = fb;
+          }
+        }
+      }
+      return out;
+    };
+    let stoneFb = qi(118, 108, 96);
+    let chimBox = isTemple ? viewBoxes[0] : viewBoxes[3];
+    let chimU0 = isTemple ? 0.34 : modelKey === `cottage` ? 0.85 : 0.45;
+    let chimU1 = isTemple ? 0.44 : modelKey === `cottage` ? 0.96 : 0.55;
+    let chimY0 = isTemple ? commonEaveY + 10 : commonRidgeY + 20;
+    let chimY1 = isTemple ? commonEaveY + 85 : commonEaveY + 80;
+    let chimneyTex = samplePatch32(chimBox, chimU0, chimU1, chimY0, chimY1, stoneFb);
+    let roofBox = isTemple ? viewBoxes[1] : viewBoxes[0];
+    let roofTex = samplePatch32(roofBox, 0.16, 0.38, viewBoxes[isTemple ? 1 : 0].ridgeY + 12, commonEaveY - 12, qi(76, 84, 98));
+    let chimSpecs = {
+      tavern:    { uF0: 0.81, uF1: 0.99, uD0: 0.41, uD1: 0.59, zBotOff: -0.45, zTopOff: 0.62, kind: `chimney` },
+      forge:     { uF0: 0.81, uF1: 0.99, uD0: 0.42, uD1: 0.60, zBotOff: -0.45, zTopOff: 0.68, kind: `chimney` },
+      manor:     { uF0: 0.41, uF1: 0.59, uD0: 0.42, uD1: 0.58, zBotOff: -0.35, zTopOff: 0.62, kind: `chimney` },
+      cottage:   { uF0: 0.80, uF1: 0.94, uD0: 0.82, uD1: 0.98, zBotOff: -1.15, zTopOff: 0.56, kind: `chimney` },
+      alchemist: { uF0: 0.80, uF1: 0.99, uD0: 0.42, uD1: 0.60, zBotOff: -0.45, zTopOff: 0.64, kind: `chimney` },
+      temple:    { uF0: 0.40, uF1: 0.60, uD0: 0.68, uD1: 0.88, zBotOff: -0.45, zTopOff: 1.48, kind: `spire`, cupolaFrac: 0.46 }
+    };
+    let dormerSpecs = {
+      tavern: [
+        { viewIdx: 0, u0: 0.40, u1: 0.60, t0: 0.14, t1: 0.78 },
+        { viewIdx: 2, u0: 0.59, u1: 0.77, t0: 0.16, t1: 0.68 }
+      ],
+      manor: [
+        { viewIdx: 0, u0: 0.14, u1: 0.34, t0: 0.13, t1: 0.78 },
+        { viewIdx: 0, u0: 0.66, u1: 0.86, t0: 0.13, t1: 0.78 }
+      ],
+      cottage: [
+        { viewIdx: 0, u0: 0.39, u1: 0.61, t0: 0.15, t1: 0.80 }
+      ],
+      alchemist: [
+        { viewIdx: 0, u0: 0.40, u1: 0.60, t0: 0.14, t1: 0.78 },
+        { viewIdx: 2, u0: 0.60, u1: 0.79, t0: 0.16, t1: 0.69 }
+      ]
+    };
+    let roofViews = views.map((v) => new Uint32Array(v));
+    let dormers = [];
+    let dList = dormerSpecs[modelKey];
+    if (dList) {
+      let D_SZ = 48;
+      for (let ds of dList) {
+        let src = views[ds.viewIdx];
+        let tex = new Uint32Array(D_SZ * D_SZ);
+        let uSpan = Math.max(0.01, ds.u1 - ds.u0), tSpan = Math.max(0.01, ds.t1 - ds.t0);
+        for (let py = 0; py < D_SZ; py++) {
+          let vD = (py + 0.5) / D_SZ;
+          let vFrac = (ds.t0 + vD * tSpan) * eaveFrac;
+          let sy = Math.min(TEX_H - 1, Math.max(0, Math.floor(vFrac * TEX_H)));
+          for (let px = 0; px < D_SZ; px++) {
+            let uD = (px + 0.5) / D_SZ;
+            if (vD < 0.40) {
+              if (Math.abs(uD - 0.5) > 0.08 + (vD / 0.40) * 0.42) continue;
+            }
+            let uFrac = ds.u0 + uD * uSpan;
+            let sx2 = Math.min(TEX_W - 1, Math.max(0, Math.floor(uFrac * TEX_W)));
+            let cPx = src[sy * TEX_W + sx2];
+            if ((cPx >>> 24) >= 128) tex[py * D_SZ + px] = cPx;
+          }
+        }
+        dormers.push({ viewIdx: ds.viewIdx, u0: ds.u0, u1: ds.u1, t0: ds.t0, t1: ds.t1, tex, size: D_SZ });
+      }
+      // Clean flat-painted dormer pixels off roofViews so only clean shingles remain under 3D dormers
+      for (let vIdx of [0, 2]) {
+        let vDormers = dList.filter((d) => d.viewIdx === vIdx);
+        if (!vDormers.length) continue;
+        let rv = roofViews[vIdx], src = views[vIdx];
+        let isBlocked = (tx) => {
+          let u = tx / TEX_W;
+          for (let d of vDormers) if (u >= d.u0 - 0.03 && u <= d.u1 + 0.03) return true;
+          if (modelKey === `manor` && vIdx === 0 && u >= 0.39 && u <= 0.61) return true;
+          if ((modelKey === `tavern` || modelKey === `alchemist` || modelKey === `cottage`) && vIdx === 0 && u >= 0.77) return true;
+          if ((modelKey === `tavern` || modelKey === `alchemist`) && vIdx === 2 && u <= 0.23) return true;
+          return false;
+        };
+        let cleanCols = [];
+        for (let tx = 8; tx < TEX_W - 8; tx++) if (!isBlocked(tx)) cleanCols.push(tx);
+        if (cleanCols.length > 4) {
+          for (let d of vDormers) {
+            let x0 = Math.max(0, Math.floor((d.u0 - 0.015) * TEX_W)), x1 = Math.min(TEX_W - 1, Math.ceil((d.u1 + 0.015) * TEX_W));
+            let y0 = Math.max(1, Math.floor((d.t0 - 0.02) * eaveFrac * TEX_H)), y1 = Math.min(Math.floor(eaveFrac * TEX_H) - 1, Math.ceil((d.t1 + 0.02) * eaveFrac * TEX_H));
+            for (let ty = y0; ty <= y1; ty++) {
+              let rowClean = cleanCols.filter((cx2) => (src[ty * TEX_W + cx2] >>> 24) >= 128);
+              for (let tx = x0; tx <= x1; tx++) {
+                if (rowClean.length) {
+                  let cSrc = rowClean[(tx - x0) % Math.min(24, rowClean.length)];
+                  rv[ty * TEX_W + tx] = src[ty * TEX_W + cSrc];
+                } else if ((src[ty * TEX_W + tx] >>> 24) >= 128) {
+                  rv[ty * TEX_W + tx] = roofTex[(ty & 31) * 32 + (tx & 31)];
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return {
+      ready: true, texW: TEX_W, texH: TEX_H, views, roofViews, dormers,
+      gableAxis, eaveFrac, chimneyTex, roofTex,
+      chimney: chimSpecs[modelKey] || chimSpecs.tavern
+    };
+  };
+  Object.entries(houseUrls).forEach(([k, u]) => {
+    Fi(u).then((im) => {
+      globalThis.zkHouseModels[k] = extract4Views(im, k);
+    }).catch((err) => console.warn("Falha ao carregar modelo de casa:", k, err));
   });
+  (function initCastleHouseModels() {
+    let W = 192, H = 192, eaveFrac = 0.38;
+    let pack = (r, g, b, a = 255) => ((a & 255) << 24) | ((Math.max(0, Math.min(255, b | 0))) << 16) | ((Math.max(0, Math.min(255, g | 0))) << 8) | (Math.max(0, Math.min(255, r | 0)));
+    let imgStone = null, imgSlate = null, imgGlass = null;
+    let makeSlate = (x, y, seed) => {
+      if (imgSlate) {
+        let px = imgSlate[(y & 63) * 64 + (x & 63)];
+        let row = Math.floor(y / 6), off = (row % 2) * 5;
+        let ly = y % 6, lx = (x + off) % 10;
+        let seam = ly === 0 || lx === 0 || (ly === 5 && (lx === 0 || lx === 9));
+        let r = px & 255, g = (px >> 8) & 255, b = (px >> 16) & 255;
+        if (seam) { r *= 0.68; g *= 0.70; b *= 0.74; }
+        else if (ly === 1) { r += 8; g += 9; b += 11; }
+        return [r, g, b];
+      }
+      let row = Math.floor(y / 6), off = (row % 2) * 5;
+      let uBlock = Math.floor((x + off) / 10), ly = y % 6, lx = (x + off) % 10;
+      let scallop = ly === 5 && (lx === 0 || lx === 9);
+      let seam = ly === 0 || lx === 0 || scallop;
+      let bv = (Y(uBlock, row, seed) - 0.5) * 15, gr = (Y(x, y, seed + 5) - 0.5) * 7;
+      let moss = Y(uBlock, row, seed + 19) > 0.85 ? 8 : 0;
+      let r = 49 + bv + gr - moss * 0.2, g = 58 + bv + gr + moss * 0.6, b = 72 + bv * 1.08 + gr - moss * 0.3;
+      if (seam) return [32, 36, 44];
+      if (ly === 1) { r += 9; g += 10; b += 12; }
+      return [r, g, b];
+    };
+    let makeAshlar = (x, y, seed, baseStone = [110, 102, 92]) => {
+      if (imgStone) {
+        let px = imgStone[(y & 63) * 64 + (x & 63)];
+        let row = Math.floor(y / 9), off = (row % 2) * 10;
+        let ly = y % 9, lx = (x + off) % 20;
+        let mortar = ly === 0 || lx === 0;
+        let r = px & 255, g = (px >> 8) & 255, b = (px >> 16) & 255;
+        if (mortar) { r *= 0.62; g *= 0.62; b *= 0.61; }
+        else if (ly === 1 || lx === 1) { r += 8; g += 8; b += 7; }
+        else if (ly === 8 || lx === 19) { r *= 0.88; g *= 0.88; b *= 0.86; }
+        return [r, g, b];
+      }
+      let row = Math.floor(y / 9), off = (row % 2) * 10;
+      let ly = y % 9, lx = (x + off) % 20;
+      let mortar = ly === 0 || lx === 0;
+      let bv = (Y(Math.floor((x + off) / 20), row, seed) - 0.5) * 17, gr = (Y(x, y, seed + 11) - 0.5) * 8;
+      let r = baseStone[0] + bv + gr, g = baseStone[1] + bv + gr, b = baseStone[2] + bv + gr;
+      if (mortar) return [46, 42, 39];
+      if (ly === 1 || lx === 1) { r += 9; g += 8; b += 7; }
+      else if (ly === 8 || lx === 19) { r *= 0.86; g *= 0.86; b *= 0.85; }
+      return [r, g, b];
+    };
+    let buildGothicModel = (cfg) => {
+      let ef = cfg.eaveFrac ?? eaveFrac;
+      let roofTex = new Uint32Array(32 * 32), chimneyTex = new Uint32Array(32 * 32);
+      for (let py = 0; py < 32; py++) for (let px = 0; px < 32; px++) {
+        let [rr, rg, rb] = makeSlate(px * 2, py * 2, cfg.seed);
+        roofTex[py * 32 + px] = pack(rr, rg, rb);
+        let [cr, cg, cb] = makeAshlar(px * 2, py * 2, cfg.seed + 31);
+        chimneyTex[py * 32 + px] = pack(cr, cg, cb);
+      }
+      let views = [0, 1, 2, 3].map((vIdx) => {
+        let buf = new Uint32Array(W * H);
+        let isGable = cfg.gableAxis === `frontBack` ? (vIdx === 0 || vIdx === 2) : (vIdx === 1 || vIdx === 3);
+        let eY = Math.floor(ef * H);
+        for (let ty = 0; ty < H; ty++) {
+          let vFrac = ty / H;
+          for (let tx = 0; tx < W; tx++) {
+            let uFrac = tx / W;
+            let gableEdge = ef * 2 * Math.abs(uFrac - 0.5);
+            let inGable = isGable && vFrac >= gableEdge;
+            let inRoof = !isGable && vFrac <= ef;
+            let inWall = vFrac >= ef;
+            if (!inRoof && !inWall && !inGable) continue;
+            let r = 108, g = 100, b = 90;
+            if (isGable && Math.abs(vFrac - gableEdge) < 0.042) {
+              let dEdge = Math.abs(vFrac - gableEdge);
+              if (dEdge > 0.032 || dEdge < 0.009) { r = 44; g = 41; b = 39; }
+              else {
+                let gr = (Y(tx, ty, 53) - 0.5) * 10;
+                r = 136 + gr; g = 128 + gr; b = 116 + gr;
+              }
+            } else if (inRoof && vFrac < ef) {
+              [r, g, b] = makeSlate(tx, ty, cfg.seed + vIdx * 7);
+              if (ty < 4) { r = 34; g = 37; b = 45; }
+              else if (ty < 8) { r += 18; g += 18; b += 20; }
+              if (Math.abs(vFrac - ef) < 0.022) { r = 38; g = 36; b = 38; }
+            } else {
+              [r, g, b] = makeAshlar(tx, ty, cfg.seed + vIdx * 13);
+              let wallV = (ty - eY) / Math.max(1, H - eY);
+              if (tx <= 1 || tx >= W - 2 || ty >= H - 2) { r *= 0.55; g *= 0.55; b *= 0.54; }
+              else if (wallV < 0.048) {
+                let corb = ((tx >> 2) & 1) === 0;
+                if (wallV < 0.012 || wallV > 0.038) { r *= 0.56; g *= 0.56; b *= 0.55; }
+                else { r *= corb ? 0.72 : 1.08; g *= corb ? 0.72 : 1.06; b *= corb ? 0.73 : 1.04; }
+              } else if (Math.abs(wallV - 0.48) < 0.020) {
+                if (Math.abs(wallV - 0.48) > 0.013) { r *= 0.62; g *= 0.62; b *= 0.61; }
+                else { r *= 1.18; g *= 1.16; b *= 1.12; }
+              } else if (wallV > 0.88) {
+                r *= 0.78; g *= 0.78; b *= 0.76;
+                if (wallV > 0.93 && Y(tx >> 1, ty >> 1, 88) > 0.64) { r *= 0.84; g *= 1.06; b *= 0.78; }
+              }
+              let btMod = cfg.buttressCount ? Math.abs(((uFrac * cfg.buttressCount) % 1 + 1) % 1 - 0.5) : 1;
+              let isQuoin = tx < 9 || tx >= W - 9 || btMod > 0.43;
+              if (isQuoin && wallV > 0.05 && tx > 1 && tx < W - 2) {
+                if (btMod > 0.43 && btMod < 0.445) { r *= 0.62; g *= 0.62; b *= 0.60; }
+                else { r += 11; g += 10; b += 8; }
+              }
+              if (cfg.hasClock && isGable && vIdx === 0) {
+                let dClock = Math.hypot((uFrac - 0.5) * 2.1, (vFrac - 0.34) * 2.5);
+                if (dClock < 0.35) {
+                  if (dClock > 0.32) { r = 27; g = 25; b = 29; }
+                  else if (dClock > 0.27) { r = 218; g = 178; b = 84; }
+                  else if (dClock > 0.23 && (Math.abs(Math.sin(Math.atan2(vFrac - 0.34, uFrac - 0.5) * 6)) < 0.14)) { r = 204; g = 166; b = 78; }
+                  else if (Math.abs(uFrac - 0.5) < 0.015 && vFrac < 0.35 && vFrac > 0.22) { r = 252; g = 220; b = 118; }
+                  else if (Math.abs(vFrac - 0.34) < 0.014 && uFrac > 0.49 && uFrac < 0.58) { r = 252; g = 220; b = 118; }
+                  else { r = 36; g = 34; b = 46; }
+                }
+              }
+              if (cfg.hasRoseWindow && vIdx === 0) {
+                let dRose = Math.hypot((uFrac - 0.5) * 2.1, (vFrac - 0.44) * 2.3);
+                if (dRose < 0.29) {
+                  let ang = Math.atan2(vFrac - 0.44, uFrac - 0.5);
+                  let spoke = Math.abs(Math.sin(ang * 4)) < 0.14 || Math.abs(dRose - 0.16) < 0.024;
+                  if (dRose > 0.26) { r = 27; g = 25; b = 29; }
+                  else if (dRose > 0.22 || spoke) { r = 148; g = 140; b = 128; }
+                  else {
+                    let jewel = ((Math.floor((ang + Math.PI) / (Math.PI * 0.25))) & 1) === 0;
+                    if (jewel) { r = 92; g = 196; b = 255; }
+                    else { r = 242; g = 186; b = 96; }
+                  }
+                }
+              }
+              if (cfg.hasBelfry && wallV > 0.10 && wallV < 0.44) {
+                for (let bc of [0.32, 0.68]) {
+                  let dx = Math.abs(uFrac - bc);
+                  let archTop = 0.11 + (dx / 0.11) ** 2 * 0.06;
+                  if (dx < 0.108 && wallV > archTop) {
+                    if (dx > 0.098 || Math.abs(wallV - archTop) < 0.015) { r = 27; g = 25; b = 29; }
+                    else if (dx > 0.084) { r = 154; g = 146; b = 132; }
+                    else if (dx < 0.045 && wallV > 0.20 && wallV < 0.35) { r = 198; g = 154; b = 68; }
+                    else { r = 24; g = 22; b = 28; }
+                  }
+                }
+              }
+              if (cfg.lancetCols && wallV > 0.14 && wallV < 0.82) {
+                let step = 1 / cfg.lancetCols;
+                let colPh = ((uFrac / step) % 1 + 1) % 1;
+                let colIdx = Math.floor(uFrac / step);
+                if (colIdx > 0 && colIdx < cfg.lancetCols - 1 && !(vIdx === 0 && cfg.hasDoor && Math.abs(uFrac - 0.5) < 0.13)) {
+                  let wx = Math.abs(colPh - 0.5);
+                  let tiers = cfg.windowTiers || 1;
+                  let tierPh = ((wallV - 0.14) / 0.68) * tiers;
+                  let tLoc = tierPh - Math.floor(tierPh);
+                  let archCurve = 0.13 + (wx / 0.22) * (wx / 0.22) * 0.24;
+                  if (wx < 0.22 && tLoc > archCurve && tLoc < 0.85) {
+                    if (wx > 0.20 || tLoc > 0.82 || Math.abs(tLoc - archCurve) < 0.03) { r = 27; g = 25; b = 29; }
+                    else if (wx > 0.17 || tLoc > 0.78) { r = 158; g = 150; b = 136; }
+                    else {
+                      let mullion = wx < 0.025 || Math.abs(tLoc - 0.50) < 0.03 || (((Math.floor(colPh * 36) + Math.floor(tLoc * 24)) & 7) === 0);
+                      if (mullion) { r = 34; g = 30; b = 32; }
+                      else if (imgGlass) {
+                        let gx = Math.min(23, Math.max(0, Math.floor((wx / 0.17) * 12 + 12)));
+                        let gy = Math.min(47, Math.max(0, Math.floor(tLoc * 47)));
+                        let gpx = imgGlass[gy * 24 + gx];
+                        r = gpx & 255; g = (gpx >> 8) & 255; b = (gpx >> 16) & 255;
+                      } else { r = 248 - wx * 120; g = 198 - wx * 80; b = 102; }
+                    }
+                  }
+                }
+              }
+              if (cfg.hasDoor && vIdx === 0 && wallV > 0.56 && Math.abs(uFrac - 0.5) < 0.14) {
+                let dx = Math.abs(uFrac - 0.5) / 0.14;
+                let dCurve = 0.56 + dx * dx * 0.14;
+                if (wallV > dCurve) {
+                  if (dx > 0.90 || Math.abs(wallV - dCurve) < 0.015) { r = 27; g = 25; b = 29; }
+                  else if (dx > 0.76) { r = 156; g = 148; b = 136; }
+                  else if (Math.abs((uFrac - 0.5) * 44) < 0.6 || (Math.floor(wallV * 34) & 3) === 0) { r = 34; g = 24; b = 18; }
+                  else { r = 74; g = 50; b = 30; }
+                }
+              }
+            }
+            buf[ty * W + tx] = pack(r, g, b);
+          }
+        }
+        return buf;
+      });
+      let roofViews = views.map((v) => new Uint32Array(v));
+      let dormers = [];
+      if (cfg.dormerCols && cfg.dormerCols.length) {
+        let DSZ = 48;
+        for (let vi of [0, 2]) for (let uMid of cfg.dormerCols) {
+          let tex = new Uint32Array(DSZ * DSZ);
+          for (let py = 0; py < DSZ; py++) for (let px = 0; px < DSZ; px++) {
+            let uD = px / DSZ, vD = py / DSZ;
+            let edge = 0.08 + (vD / 0.42) * 0.42;
+            if (vD < 0.42 && Math.abs(uD - 0.5) > edge) continue;
+            let rr = 48, rg = 58, rb = 72;
+            if (vD < 0.42 && Math.abs(uD - 0.5) > edge - 0.06) { rr = 27; rg = 25; rb = 29; }
+            else if (vD < 0.44) { [rr, rg, rb] = makeSlate(px, py, 91); }
+            else {
+              [rr, rg, rb] = makeAshlar(px, py, 93);
+              if (Math.abs(uD - 0.5) < 0.18 && vD > 0.52 && vD < 0.88) {
+                if (Math.abs(uD - 0.5) < 0.03) { rr = 34; rg = 30; rb = 32; }
+                else { rr = 244; rg = 194; rb = 100; }
+              }
+            }
+            tex[py * DSZ + px] = pack(rr, rg, rb);
+          }
+          dormers.push({ viewIdx: vi, u0: uMid - 0.055, u1: uMid + 0.055, t0: 0.18, t1: 0.78, tex, size: DSZ });
+        }
+      }
+      return {
+        ready: true, texW: W, texH: H, views, roofViews, dormers,
+        gableAxis: cfg.gableAxis, eaveFrac: ef, chimneyTex, roofTex,
+        chimney: cfg.chimney
+      };
+    };
+    let castleSpecs = {
+      castle_great_hall: {
+        seed: 401, gableAxis: `sides`, buttressCount: 8, lancetCols: 8, windowTiers: 2, hasDoor: false,
+        dormerCols: [0.18, 0.39, 0.61, 0.82],
+        chimney: { uF0: 0.46, uF1: 0.54, uD0: 0.46, uD1: 0.54, zBotOff: -0.5, zTopOff: 2.35, kind: `spire`, cupolaFrac: 0.35 }
+      },
+      castle_great_porch: {
+        seed: 409, gableAxis: `frontBack`, buttressCount: 4, lancetCols: 3, windowTiers: 2, hasRoseWindow: true, hasDoor: true,
+        chimney: { uF0: 0.43, uF1: 0.57, uD0: 0.43, uD1: 0.57, zBotOff: -0.4, zTopOff: 1.55, kind: `spire`, cupolaFrac: 0.34 }
+      },
+      castle_hall_wing: {
+        seed: 417, gableAxis: `sides`, buttressCount: 6, lancetCols: 6, windowTiers: 3, hasDoor: true,
+        dormerCols: [0.25, 0.50, 0.75],
+        chimney: { uF0: 0.46, uF1: 0.54, uD0: 0.46, uD1: 0.54, zBotOff: -0.4, zTopOff: 1.65, kind: `spire`, cupolaFrac: 0.38 }
+      },
+      castle_clock_tower: {
+        seed: 433, gableAxis: `frontBack`, eaveFrac: 0.28, buttressCount: 4, lancetCols: 5, windowTiers: 3, hasClock: false, hasRoseWindow: true, hasDoor: true,
+        chimney: null
+      },
+      castle_bell_tower: {
+        seed: 449, gableAxis: `frontBack`, eaveFrac: 0.30, buttressCount: 4, lancetCols: 5, windowTiers: 3, hasBelfry: true, hasDoor: false,
+        chimney: { uF0: 0.41, uF1: 0.59, uD0: 0.41, uD1: 0.59, zBotOff: -0.4, zTopOff: 2.30, kind: `spire`, cupolaFrac: 0.22 }
+      }
+    };
+    let rebuildAllCastleModels = () => {
+      for (let [mk, cfg] of Object.entries(castleSpecs)) globalThis.zkHouseModels[mk] = buildGothicModel(cfg);
+    };
+    rebuildAllCastleModels();
+    Fi(`./assets/aistudio/Castle_ecdaaa53.jpg`).then((im) => {
+      let nw = im.naturalWidth || 1280, nh = im.naturalHeight || 720;
+      let cv = document.createElement(`canvas`); cv.width = nw; cv.height = nh;
+      let cx = cv.getContext(`2d`); cx.drawImage(im, 0, 0, nw, nh);
+      let sampleTile = (x0F, y0F, x1F, y1F, W2, H2, outBuf, refine) => {
+        let sx = Math.floor(x0F * nw), sy = Math.floor(y0F * nh);
+        let sw = Math.max(8, Math.floor((x1F - x0F) * nw)), sh = Math.max(8, Math.floor((y1F - y0F) * nh));
+        let dt = cx.getImageData(sx, sy, sw, sh).data;
+        for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) {
+          let ux = Math.min(sw - 1, Math.floor((px / W2) * sw)), uy = Math.min(sh - 1, Math.floor((py / H2) * sh));
+          let idx = (uy * sw + ux) * 4;
+          let r = dt[idx], g = dt[idx + 1], b = dt[idx + 2];
+          [r, g, b] = refine(px, py, r, g, b);
+          outBuf[py * W2 + px] = pack(r, g, b);
+        }
+      };
+      imgSlate = new Uint32Array(64 * 64);
+      sampleTile(0.252, 0.165, 0.332, 0.305, 64, 64, imgSlate, (px, py, r, g, b) => {
+        let row = Math.floor(py / 8), off = (row % 2) * 8;
+        let seam = py % 8 === 0 || (px + off) % 16 === 0;
+        let bv = (Y((px + off) >> 4, row, 719) - 0.5) * 10;
+        if (r + g + b < 68 || r > b + 24) {
+          return seam ? [32, 36, 44] : [50 + bv, 59 + bv, 73 + bv];
+        }
+        let mr = r * 0.78 + (48 + bv) * 0.22, mg = g * 0.78 + (58 + bv) * 0.22, mb = b * 0.78 + (72 + bv) * 0.22;
+        if (seam) { mr *= 0.72; mg *= 0.74; mb *= 0.78; }
+        return [mr, mg, mb];
+      });
+      imgStone = new Uint32Array(64 * 64);
+      sampleTile(0.262, 0.445, 0.340, 0.625, 64, 64, imgStone, (px, py, r, g, b) => {
+        let row = Math.floor(py / 8), off = (row % 2) * 8;
+        let seam = py % 8 === 0 || (px + off) % 16 === 0;
+        let bv = (Y((px + off) >> 4, row, 709) - 0.5) * 12;
+        if (r + g + b < 72 || (r > 180 && g > 130 && b < 95)) {
+          return seam ? [46, 42, 39] : [108 + bv, 100 + bv, 90 + bv];
+        }
+        let mr = r * 0.80 + (108 + bv) * 0.20, mg = g * 0.80 + (100 + bv) * 0.20, mb = b * 0.80 + (90 + bv) * 0.20;
+        if (seam) { mr *= 0.66; mg *= 0.66; mb *= 0.65; }
+        return [mr, mg, mb];
+      });
+      imgGlass = new Uint32Array(24 * 48);
+      sampleTile(0.112, 0.535, 0.148, 0.620, 24, 48, imgGlass, (_px, _py, r, g, b) => (r + g + b < 110 ? [228, 178, 92] : [Math.min(255, r * 1.15), Math.min(255, g * 1.1), Math.min(255, b * 1.05)]));
+      globalThis.zkCastleImgTiles = { stone: imgStone, slate: imgSlate };
+      if (globalThis.Gi?.castleAssets) {
+        globalThis.Gi.castleAssets.stoneAshlar.set(imgStone);
+        globalThis.Gi.castleAssets.slateRoof.set(imgSlate);
+      }
+      rebuildAllCastleModels();
+    }).catch(() => {});
+  })();
 }
-function zkHouseSpots(r2) {
-  if (globalThis.zkHSR === r2 && globalThis.zkHS) return globalThis.zkHS;
-  const out = [];
-  for (let i2 = 22; i2 <= 42; i2++) for (let j2 = 22; j2 <= 42; j2++) {
-    const h2 = zkRockHash(i2 + 0.5, j2 + 0.5);
-    const dx = i2 + 0.5 - 32.5, dy = j2 + 0.5 - 35.5, dd = Math.hypot(dx, dy);
-    if (dd < 4.5 || dd > 9.5) continue;
-    if (i2 % 4 === 0 || j2 % 4 === 0) continue;
-    if (h2 % 2 !== 0) continue;
-    if ((r2.elevation?.[j2]?.[i2] ?? 0) < (r2.waterLevel ?? 0)) continue;
-    out.push({ x: i2 + 0.5, y: j2 + 0.5, kind: `zk_house`, variant: [1, 4, 7, 10, 13, 16, 19, 22, 25, 28][(h2 >>> 8) % 10] });
-  }
-  globalThis.zkHS = out;
-  globalThis.zkHSR = r2;
-  return out;
+function zkHouseSpots() {
+  return [];
 }
 globalThis.zkMoons = [];
 if (typeof window < `u`) {
@@ -11247,11 +13080,88 @@ function Qi() {
   for (let t2 = 0; t2 < J; t2++) {
     let n2 = Math.floor(t2 / 12) % 2 * 14;
     for (let r2 = 0; r2 < J; r2++) {
-      let i2 = (Y(r2, t2, 81) - 0.5) * 14, a2 = t2 < 10 && Math.floor(r2 / 16) % 2 == 0, o2 = t2 % 12 == 0 || (r2 + n2) % 28 == 0, s2 = a2 ? 72 : o2 ? 52 : 104 + i2, c2 = a2 ? 68 : o2 ? 49 : 98 + i2, l2 = a2 ? 62 : o2 ? 44 : 88 + i2;
-      (t2 === 12 || t2 === 13) && (s2 += 16, c2 += 14, l2 += 10), e2[t2 * J + r2] = qi(Math.max(0, Math.min(255, s2)), Math.max(0, Math.min(255, c2)), Math.max(0, Math.min(255, l2)));
+      let i2 = (Y(r2, t2, 81) - 0.5) * 12, o2 = t2 % 12 == 0 || (r2 + n2) % 28 == 0, s2 = o2 ? 56 : 114 + i2, c2 = o2 ? 52 : 108 + i2, l2 = o2 ? 47 : 98 + i2;
+      (t2 < 5 || t2 >= 58) && (s2 *= 0.85, c2 *= 0.85, l2 *= 0.85), e2[t2 * J + r2] = qi(Math.max(0, Math.min(255, s2)), Math.max(0, Math.min(255, c2)), Math.max(0, Math.min(255, l2)));
     }
   }
   return e2;
+}
+function buildKingdomWallSet(kId) {
+  let palMap = {
+    daggerford: { stone: [120, 114, 104], mortar: [50, 46, 42], trim: [148, 140, 126], moss: true, bannerMain: [38, 72, 134], bannerTrim: [216, 168, 86] },
+    wayrest:    { stone: [142, 138, 128], mortar: [64, 62, 58], trim: [170, 166, 156], moss: false, bannerMain: [42, 86, 148], bannerTrim: [214, 222, 232] },
+    wrothgar:   { stone: [106, 112, 122], mortar: [44, 48, 54], trim: [152, 162, 174], moss: false, bannerMain: [58, 78, 104], bannerTrim: [218, 212, 198] },
+    alikr:      { stone: [166, 138, 98],  mortar: [88, 68, 44], trim: [194, 164, 118], moss: false, bannerMain: [158, 46, 38], bannerTrim: [228, 178, 80] },
+    glenumbra:  { stone: [92, 96, 86],    mortar: [38, 42, 36], trim: [118, 122, 108], moss: true,  bannerMain: [36, 94, 58],  bannerTrim: [204, 162, 74] },
+    dragontail: { stone: [78, 66, 66],    mortar: [32, 26, 26], trim: [112, 86, 80],  moss: false, bannerMain: [142, 34, 34], bannerTrim: [196, 152, 78] }
+  };
+  let p = palMap[kId] || palMap.daggerford;
+  let makeTex = (fn) => {
+    let arr = new Uint32Array(4096);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      let [r, g, b] = fn(x, y);
+      arr[y * 64 + x] = qi(Math.max(0, Math.min(255, r | 0)), Math.max(0, Math.min(255, g | 0)), Math.max(0, Math.min(255, b | 0)));
+    }
+    return arr;
+  };
+  let wall = makeTex((x, y) => {
+    let row = Math.floor(y / 10), off = (row % 2) * 16;
+    let bx = Math.floor((x + off) / 32), mortar = (y % 10 === 0) || ((x + off) % 32 === 0);
+    let blkVar = (Y(bx, row, 101) - 0.5) * 18, grain = (Y(x, y, 103) - 0.5) * 10;
+    let r = p.stone[0] + blkVar + grain, g = p.stone[1] + blkVar + grain, b = p.stone[2] + blkVar + grain;
+    if (y <= 4) { r = p.trim[0] + grain * 0.7; g = p.trim[1] + grain * 0.7; b = p.trim[2] + grain * 0.7; }
+    else if (y === 5 || y === 6) { r = p.mortar[0]; g = p.mortar[1]; b = p.mortar[2]; }
+    else if (y >= 54) {
+      let plinth = y === 54 ? 1.12 : 0.80;
+      r *= plinth; g *= plinth; b *= plinth;
+      if (p.moss && Y(Math.floor(x / 3), Math.floor(y / 2), 107) > 0.58) { r -= 10; g += 14; b -= 8; }
+    } else if (mortar) {
+      r = p.mortar[0] + grain * 0.4; g = p.mortar[1] + grain * 0.4; b = p.mortar[2] + grain * 0.4;
+    } else if ((y % 10 === 1 || (x + off) % 32 === 1)) {
+      r += 10; g += 10; b += 8;
+    }
+    return [r, g, b];
+  });
+  let tower = makeTex((x, y) => {
+    let row = Math.floor(y / 8), off = (row % 2) * 12;
+    let bx = Math.floor((x + off) / 24), mortar = (y % 8 === 0) || ((x + off) % 24 === 0);
+    let blkVar = (Y(bx, row, 111) - 0.5) * 16, grain = (Y(x, y, 113) - 0.5) * 9;
+    let isQuoin = (x < 6 || x >= 58) && (row % 2 === 0 || x < 4 || x >= 60);
+    let r = (isQuoin ? p.trim[0] : p.stone[0]) + blkVar + grain;
+    let g = (isQuoin ? p.trim[1] : p.stone[1]) + blkVar + grain;
+    let b = (isQuoin ? p.trim[2] : p.stone[2]) + blkVar + grain;
+    if (y <= 5) { r = p.trim[0] + grain * 0.6; g = p.trim[1] + grain * 0.6; b = p.trim[2] + grain * 0.6; }
+    else if (y === 6 || y === 7) { r = p.mortar[0]; g = p.mortar[1]; b = p.mortar[2]; }
+    else if (y === 28 || y === 29) { r = p.trim[0] * 0.92; g = p.trim[1] * 0.92; b = p.trim[2] * 0.92; }
+    else if (y >= 55) { r *= 0.78; g *= 0.78; b *= 0.78; if (p.moss && Y(x >> 1, y >> 1, 119) > 0.62) { g += 12; } }
+    else if (mortar) { r = p.mortar[0]; g = p.mortar[1]; b = p.mortar[2]; }
+    return [r, g, b];
+  });
+  let merlon = makeTex((x, y) => {
+    let grain = (Y(x, y, 127) - 0.5) * 10;
+    if (y <= 11) return [p.trim[0] + 16 + grain * 0.5, p.trim[1] + 16 + grain * 0.5, p.trim[2] + 14 + grain * 0.5];
+    if (y <= 14) return [p.mortar[0], p.mortar[1], p.mortar[2]];
+    let mortar = (y === 38) || (x === 32 && y > 38) || (x === 0 || x === 63);
+    if (mortar) return [p.mortar[0], p.mortar[1], p.mortar[2]];
+    let blk = (Y(x >> 4, y >> 4, 131) - 0.5) * 12;
+    return [p.stone[0] + blk + grain, p.stone[1] + blk + grain, p.stone[2] + blk + grain];
+  });
+  let top = makeTex((x, y) => {
+    let flag = (y % 16 === 0) || ((x + (Math.floor(y / 16) % 2) * 16) % 32 === 0);
+    let grain = (Y(x, y, 137) - 0.5) * 10;
+    let blk = (Y(x >> 4, y >> 4, 139) - 0.5) * 14;
+    if (flag) return [p.mortar[0], p.mortar[1], p.mortar[2]];
+    return [p.stone[0] * 0.92 + blk + grain, p.stone[1] * 0.92 + blk + grain, p.stone[2] * 0.92 + blk + grain];
+  });
+  let arch = makeTex((x, y) => {
+    let row = Math.floor(y / 8), off = (row % 2) * 16;
+    let mortar = (y % 8 === 0) || ((x + off) % 32 === 0);
+    let blkVar = (Y((x + off) >> 5, row, 149) - 0.5) * 16, grain = (Y(x, y, 151) - 0.5) * 9;
+    if (y <= 6) return [p.trim[0] + grain * 0.5, p.trim[1] + grain * 0.5, p.trim[2] + grain * 0.5];
+    if (mortar) return [p.mortar[0], p.mortar[1], p.mortar[2]];
+    return [p.stone[0] + blkVar + grain, p.stone[1] + blkVar + grain, p.stone[2] + blkVar + grain];
+  });
+  return { wall, tower, merlon, top, arch, trim: p.trim, mortar: p.mortar, bannerMain: p.bannerMain, bannerTrim: p.bannerTrim };
 }
 function $i(e2) {
   let t2 = new Uint32Array(4096), n2 = Math.PI * 2 / J;
@@ -11336,10 +13246,241 @@ function na(e2 = false) {
   }
   return t2;
 }
+function buildCastleAssets() {
+  let mk = (fn) => {
+    let a = new Uint32Array(4096);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      let [r, g, b] = fn(x, y);
+      a[y * 64 + x] = qi(Math.max(0, Math.min(255, r | 0)), Math.max(0, Math.min(255, g | 0)), Math.max(0, Math.min(255, b | 0)));
+    }
+    return a;
+  };
+  let ashlar = (x, y, s, base = [112, 104, 94]) => {
+    let row = Math.floor(y / 8), off = (row % 2) * 8;
+    let bx = (x + off) % 16, by = y % 8;
+    let ink = by === 0 || bx === 0;
+    let bv = (Y((x + off) >> 4, row, s) - 0.5) * 20, gr = (Y(x, y, s + 3) - 0.5) * 9;
+    if (ink) return [46, 42, 39];
+    let r = base[0] + bv + gr, g = base[1] + bv + gr, b = base[2] + bv + gr;
+    if (by === 1 || bx === 1) { r += 8; g += 8; b += 7; }
+    else if (by === 7 || bx === 15) { r -= 9; g -= 9; b -= 8; }
+    return [r, g, b];
+  };
+  let makeBannerWall = (s, cMain, cTrim, cDark) => mk((x, y) => {
+    let [r, g, b] = ashlar(x, y, s);
+    if (y > 46) {
+      if (y === 47) return [40, 36, 34];
+      r = 72 + (x % 6 === 0 ? -12 : 4); g = 48; b = 32;
+    }
+    if (x >= 18 && x <= 45 && y >= 8 && y <= 52) {
+      if (y === 8 || y === 9) return [202, 162, 76];
+      let dC = Math.abs(x - 31.5), vBot = 52 - (1 - Math.min(1, dC / 13.5)) * 7;
+      if (dC <= 13.5 && y <= vBot) {
+        if (dC > 12.6 || vBot - y < 1.1) return [27, 25, 29];
+        let fold = Math.sin(x * 0.85) * 12;
+        let rim = dC > 10.8 || y < 12 || vBot - y < 2.4;
+        let crest = Math.hypot(dC, (y - 27) * 0.85) < 5.2;
+        if (rim || crest) return [cTrim[0] + fold * 0.4, cTrim[1] + fold * 0.4, cTrim[2] + fold * 0.3];
+        if (dC < 3.2 && y > 13 && y < 44) return [cDark[0] + fold, cDark[1] + fold, cDark[2] + fold];
+        return [cMain[0] + fold, cMain[1] + fold, cMain[2] + fold];
+      }
+    }
+    return [r, g, b];
+  });
+  let stoneRes = globalThis.zkCastleImgTiles?.stone ? new Uint32Array(globalThis.zkCastleImgTiles.stone) : mk((x, y) => ashlar(x, y, 361));
+  let slateRes = globalThis.zkCastleImgTiles?.slate ? new Uint32Array(globalThis.zkCastleImgTiles.slate) : mk((x, y) => {
+    let row = Math.floor(y / 8), off = (row % 2) * 8;
+    let lx = (x + off) % 16, ly = y % 8;
+    if (ly === 0 || lx === 0) return [34, 37, 45];
+    let bv = (Y((x + off) >> 4, row, 351) - 0.5) * 15, gr = (Y(x, y, 353) - 0.5) * 8;
+    let r = 50 + bv + gr, g = 59 + bv + gr, b = 74 + bv + gr;
+    if (ly === 1) { r += 8; g += 9; b += 11; }
+    else if (ly === 7) { r -= 8; g -= 8; b -= 9; }
+    return [r, g, b];
+  });
+  let wall31 = mk((x, y) => {
+    let [r, g, b] = ashlar(x, y, 311, [112, 104, 93]);
+    if (y === 14 || y === 46) return [44, 40, 38];
+    if (y === 15 || y === 47) return [134, 126, 114];
+    if (y > 47) return [76 + (x % 6 === 0 ? -12 : 4), 50, 34];
+    return [r, g, b];
+  });
+  return {
+    walls: {
+      20: mk((x, y) => {
+        let [r, g, b] = ashlar(x, y, 201);
+        let dx = Math.abs(x - 32);
+        let archY = 7 + (dx * dx) / 14;
+        if (dx < 15 && y >= archY && y <= 55) {
+          if (dx >= 12.2 || y <= archY + 2.2 || y >= 53.5) return dx > 13.8 || y >= 54.5 ? [27, 25, 29] : [142, 134, 122];
+          if (Math.abs(x - 32) < 1.2 || y === 25 || y === 39 || Math.abs(dx - 6.0) < 0.9) return [28, 26, 30];
+          if (y < 25) return ((Math.floor(x / 3) + Math.floor(y / 3)) & 1) === 0 ? [126, 198, 250] : [86, 148, 218];
+          let diamond = ((Math.floor(x / 3) + Math.floor(y / 3)) & 1) === 0;
+          return diamond ? [250, 208, 114] : [228, 166, 78];
+        }
+        if (y <= 4 || y >= 59) return y === 4 || y === 59 ? [28, 25, 29] : [96, 90, 82];
+        return [r, g, b];
+      }),
+      21: makeBannerWall(211, [152, 34, 34], [236, 188, 78], [108, 24, 24]),
+      22: makeBannerWall(221, [28, 102, 56], [210, 222, 228], [18, 68, 40]),
+      23: makeBannerWall(231, [34, 68, 148], [208, 162, 88], [24, 46, 106]),
+      24: makeBannerWall(241, [212, 168, 52], [38, 34, 32], [160, 122, 34]),
+      25: mk((x, y) => {
+        if (x < 4 || x > 59 || y < 4 || y > 59 || y % 14 === 0) return [28, 22, 20];
+        if (y % 14 === 1) return [84, 54, 30];
+        if (x < 7 || x > 56) return [88, 56, 32];
+        let bk = Math.floor(x / 5), sh = Math.floor(y / 14), idx = (bk * 7 + sh * 13) % 6;
+        let pals = [[148, 44, 38], [44, 86, 148], [48, 116, 66], [168, 126, 44], [104, 54, 124], [128, 86, 48]];
+        let col = pals[idx], spine = x % 5 === 0 ? 0.55 : 1 + (Y(bk, sh, 255) - 0.5) * 0.25;
+        let goldBand = (y % 14) === 6 || (y % 14) === 10;
+        let top = (y % 14) < (3 + (bk % 3));
+        if (top) return [30, 20, 14];
+        if (goldBand && x % 5 >= 2 && idx % 2 === 0) return [218, 178, 84];
+        return [col[0] * spine, col[1] * spine, col[2] * spine];
+      }),
+      26: mk((x, y) => {
+        if (x < 4 || x > 59 || y < 5 || y > 58 || y % 15 === 0) return [28, 24, 22];
+        if (y % 15 === 1) return [72, 52, 36];
+        let slot = x % 12, sh = Math.floor(y / 15), ly = y % 15;
+        if (slot >= 3 && slot <= 9 && ly >= 5 && ly <= 13) {
+          let ph = [[78, 228, 138], [188, 102, 244], [238, 82, 74], [96, 202, 250]][(Math.floor(x / 12) + sh) % 4];
+          if (ly === 5 && slot >= 5 && slot <= 7) return [190, 158, 104];
+          if (ly >= 6) return slot === 4 ? [Math.min(255, ph[0] + 45), Math.min(255, ph[1] + 45), Math.min(255, ph[2] + 45)] : ph;
+        }
+        return [38, 30, 24];
+      }),
+      27: mk((x, y) => {
+        let [r, g, b] = ashlar(x, y, 271, [120, 106, 94]);
+        if (x >= 12 && x <= 51 && y >= 18 && y <= 62) {
+          if (x === 12 || x === 51 || y === 18) return [27, 25, 29];
+          if (x <= 18 || x >= 45 || y <= 24) return [84, 76, 68];
+          if (y > 46 && Math.abs(x - 31.5) < 11) {
+            let fl = Math.sin(x * 0.7 + y * 0.4) * 28;
+            return [246, Math.max(95, 168 - (62 - y) * 3 + fl), 52];
+          }
+          if (y > 54) return [84, 48, 26];
+          return [30, 24, 22];
+        }
+        return [r, g, b];
+      }),
+      28: mk((x, y) => {
+        let [r, g, b] = ashlar(x, y, 281);
+        if (x >= 16 && x <= 47 && y >= 12 && y <= 52) {
+          if (x === 16 || x === 47 || y === 12 || y === 52) return [27, 25, 29];
+          if (x < 20 || x > 43 || y < 16 || y > 48) return [196, 150, 64];
+          let head = Math.hypot(x - 31.5, y - 26) < 4.5;
+          let hat = Math.abs(x - 31.5) < (y - 16) * 0.55 && y >= 17 && y <= 23;
+          let robe = y > 30 && Math.abs(x - 31.5) < 8;
+          if (hat || robe) return [42, 64, 128];
+          if (head) return [228, 190, 152];
+          return [48, 34, 38];
+        }
+        return [r, g, b];
+      }),
+      29: mk((x, y) => {
+        let [r, g, b] = ashlar(x, y, 291, [82, 88, 104]);
+        if (x >= 10 && x <= 53 && y >= 10 && y <= 53) {
+          let d = Math.hypot(x - 31.5, y - 31.5);
+          if (d < 20) {
+            if (Math.abs(d - 19.2) < 0.9) return [27, 25, 29];
+            if (Math.abs(d - 18) < 1.6 || Math.abs(d - 11) < 1.1 || Math.abs(x - 31.5) < 0.9 || Math.abs(y - 31.5) < 0.9) return [224, 182, 82];
+            return Y(x, y, 297) > 0.93 ? [248, 240, 188] : [24, 30, 56];
+          }
+        }
+        return [r, g, b];
+      }),
+      30: mk((x, y) => {
+        let [r, g, b] = ashlar(x, y, 301, [132, 124, 112]);
+        let dx = Math.abs(x - 32);
+        let archY = 9 + (dx * dx) / 16;
+        if (dx < 16 && y >= archY && y <= 60) {
+          if (dx >= 12.8 || y <= archY + 2.6 || y >= 58) return dx > 14.8 || y >= 59 ? [27, 25, 29] : [156, 148, 134];
+          if (Math.abs(x - 32) < 1.1 || y === 30 || Math.abs(dx - 6.5) < 0.9) return [32, 30, 34];
+          return [38, 42, 54];
+        }
+        return [r, g, b];
+      }),
+      31: wall31
+    },
+    castleMarble: mk((x, y) => {
+      let sq = ((x >> 4) + (y >> 4)) & 1;
+      let seam = (x % 16 === 0) || (y % 16 === 0);
+      let vein = Math.abs(Math.sin((x + y) * 0.22 + Y(x >> 4, y >> 4, 329) * 4)) > 0.92 ? -18 : 0;
+      let gr = (Y(x, y, 321) - 0.5) * 10 + vein;
+      if (seam) return [34, 30, 34];
+      return sq ? [216 + gr, 210 + gr, 196 + gr] : [76 + gr, 74 + gr, 80 + gr];
+    }),
+    enchantedCeiling: mk((x, y) => {
+      let cloud = Math.sin(x * 0.14 + y * 0.1) * 5 + Math.cos(x * 0.09 - y * 0.12) * 4;
+      let base = 20 + cloud;
+      let star = Y(x, y, 333), spark = star > 0.972;
+      if (spark) return star > 0.990 ? [255, 232, 152] : [208, 234, 255];
+      return [base, base + 10, base + 38];
+    }),
+    carpetRed: mk((x, y) => {
+      let border = x < 5 || x > 58 || y < 5 || y > 58;
+      let ink = x === 0 || x === 63 || y === 0 || y === 63 || x === 5 || x === 58 || y === 5 || y === 58;
+      let crest = ((x - 32) ** 2 + (y - 32) ** 2) < 90 && ((x + y) & 3) === 0;
+      let gr = (Y(x, y, 341) - 0.5) * 10;
+      if (ink) return [42, 24, 18];
+      return border || crest ? [212 + gr, 168 + gr, 66] : [138 + gr, 34 + gr, 34];
+    }),
+    carpetGreen: mk((x, y) => {
+      let border = x < 5 || x > 58 || y < 5 || y > 58;
+      let ink = x === 0 || x === 63 || y === 0 || y === 63 || x === 5 || x === 58 || y === 5 || y === 58;
+      let crest = ((x - 32) ** 2 + (y - 32) ** 2) < 90 && ((x + y) & 3) === 0;
+      let gr = (Y(x, y, 343) - 0.5) * 10;
+      if (ink) return [18, 36, 26];
+      return border || crest ? [192 + gr, 204 + gr, 212] : [28 + gr, 94 + gr, 56];
+    }),
+    carpetBlue: mk((x, y) => {
+      let border = x < 5 || x > 58 || y < 5 || y > 58;
+      let ink = x === 0 || x === 63 || y === 0 || y === 63 || x === 5 || x === 58 || y === 5 || y === 58;
+      let crest = ((x - 32) ** 2 + (y - 32) ** 2) < 90 && ((x + y) & 3) === 0;
+      let gr = (Y(x, y, 345) - 0.5) * 10;
+      if (ink) return [18, 26, 48];
+      return border || crest ? [204 + gr, 154 + gr, 80] : [32 + gr, 64 + gr, 134];
+    }),
+    carpetGold: mk((x, y) => {
+      let border = x < 5 || x > 58 || y < 5 || y > 58;
+      let ink = x === 0 || x === 63 || y === 0 || y === 63 || x === 5 || x === 58 || y === 5 || y === 58;
+      let crest = ((x - 32) ** 2 + (y - 32) ** 2) < 90 && ((x + y) & 3) === 0;
+      let gr = (Y(x, y, 347) - 0.5) * 10;
+      if (ink) return [32, 26, 20];
+      return border || crest ? [52 + gr, 46 + gr, 38] : [186 + gr, 146 + gr, 50];
+    }),
+    waterFloor: mk((x, y) => {
+      let w1 = Math.sin(x * 0.24 + y * 0.16) * 14 + Math.cos(y * 0.28 - x * 0.12) * 10;
+      let gr = (Y(x, y, 391) - 0.5) * 8;
+      let foam = w1 > 16 ? 26 : 0;
+      return [24 + gr + foam * 0.5, 86 + w1 + gr + foam, 134 + w1 * 1.15 + gr + foam];
+    }),
+    stairStone: mk((x, y) => {
+      let step = Math.floor(y / 8), ly = y % 8;
+      if (ly === 0 || x === 0 || x === 63) return [27, 25, 29];
+      let gr = (Y(x, y, 383) - 0.5) * 10;
+      let shade = ly === 1 ? 26 : ly <= 4 ? 10 : -16;
+      return [128 + shade + gr, 120 + shade + gr, 108 + shade + gr];
+    }),
+    slateRoof: slateRes,
+    stoneAshlar: stoneRes,
+    greenhouseGlass: mk((x, y) => {
+      let edgeInk = x % 16 === 0 || y % 16 === 0 || x === 0 || x === 63 || y === 0 || y === 63;
+      if (edgeInk) return [27, 29, 32];
+      let bar = x % 16 === 1 || y % 16 === 1 || x <= 2 || x >= 61 || y <= 2 || y >= 61;
+      if (bar) return [54, 62, 66];
+      let leaf = Y(x >> 2, y >> 2, 377) > 0.56;
+      let diag = Math.abs((x % 16) - (y % 16)) <= 1 ? 30 : 0;
+      return leaf ? [74 + diag, 142 + diag, 98 + diag] : [108 + diag, 174 + diag, 168 + diag];
+    })
+  };
+}
 function ra() {
   if (Gi) return Gi;
-  let e2 = [Xi(0), Xi(1), Xi(2)], t2 = { 1: Ji(76, 72, 64, 1, true, false, false), 2: Ji(88, 82, 74, 2, false, false, true), 3: Ji(92, 56, 48, 3, false, false, false), 4: X(false), 5: X(true), 6: Ji(78, 72, 63, 1, true, true, false), 7: Yi(true), 8: Yi(false), 9: Ji(48, 44, 54, 9, false, false, true), 10: e2[0], 11: Zi(), 12: Qi() }, n2 = Wi(`cobblestone`), r2 = Wi(`wildflowerGrass`), i2 = Wi(`dirtTrail`), a2 = Wi(`denseForestGrass`), o2 = Wi(`mossyStone`), s2 = Wi(`rockyDirt`);
-  return Gi = { walls: t2, houseVariants: e2, floor: Ji(50, 45, 39, 12, false, false, false), ceiling: Ji(32, 29, 26, 19, false, false, false), cityCobble: n2 || $i(`cobble`), plainsGrass: r2 || $i(`plains`), forestFloor: a2 || $i(`forest`), hillRock: s2 || $i(`hills`), mountainGranite: $i(`mountain`), snowPeak: $i(`snow`), sandShore: $i(`sand`), seabed: $i(`seabed`), desertSand: $i(`desert`), swampMoss: $i(`swamp`), volcanicBasalt: $i(`volcanic`), ruinsStone: n2 || o2 || $i(`ruins`), templeMarble: $i(`temple`), dirtTrail: i2 || ea(), woodFloor: ta(), roofTile: na(false), snowRoof: na(true) }, Gi;
+  let ca = buildCastleAssets();
+  let e2 = [Xi(0), Xi(1), Xi(2)], t2 = { 1: Ji(76, 72, 64, 1, true, false, false), 2: Ji(88, 82, 74, 2, false, false, true), 3: Ji(92, 56, 48, 3, false, false, false), 4: X(false), 5: X(true), 6: Ji(78, 72, 63, 1, true, true, false), 7: Yi(true), 8: Yi(false), 9: Ji(48, 44, 54, 9, false, false, true), 10: e2[0], 11: Zi(), 12: Qi(), 13: Xi(1), ...ca.walls }, n2 = Wi(`cobblestone`), r2 = Wi(`wildflowerGrass`), i2 = Wi(`dirtTrail`), a2 = Wi(`denseForestGrass`), o2 = Wi(`mossyStone`), s2 = Wi(`rockyDirt`);
+  let kw = { daggerford: buildKingdomWallSet(`daggerford`), wayrest: buildKingdomWallSet(`wayrest`), wrothgar: buildKingdomWallSet(`wrothgar`), alikr: buildKingdomWallSet(`alikr`), glenumbra: buildKingdomWallSet(`glenumbra`), dragontail: buildKingdomWallSet(`dragontail`) };
+  return Gi = { walls: t2, houseVariants: e2, kingdomWalls: kw, castleAssets: ca, floor: Ji(50, 45, 39, 12, false, false, false), ceiling: Ji(32, 29, 26, 19, false, false, false), cityCobble: n2 || $i(`cobble`), plainsGrass: r2 || $i(`plains`), forestFloor: a2 || $i(`forest`), hillRock: s2 || $i(`hills`), mountainGranite: $i(`mountain`), snowPeak: $i(`snow`), sandShore: $i(`sand`), seabed: $i(`seabed`), desertSand: $i(`desert`), swampMoss: $i(`swamp`), volcanicBasalt: $i(`volcanic`), ruinsStone: n2 || o2 || $i(`ruins`), templeMarble: $i(`temple`), dirtTrail: i2 || ea(), woodFloor: ta(), roofTile: na(false), snowRoof: na(true) }, Gi;
 }
 function Z(e2, t2, n2) {
   let r2 = document.createElement(`canvas`);
@@ -11438,6 +13579,110 @@ function ia() {
   }), T2 = (e3, t3 = false) => Z(44, 34, (n3) => {
     t3 ? (n3.fillStyle = `#62666b`, n3.fillRect(8, 24, 24, 7)) : (n3.fillStyle = `#6c7078`, n3.fillRect(11, 13, 19, 9), n3.fillStyle = `#898e96`, n3.fillRect(14, 13, 14, 4), n3.fillStyle = `#565a61`, n3.fillRect(4, 15, 8, 4), n3.fillStyle = `#6c7078`, n3.fillRect(28, 9, 10, 7), n3.fillRect(29, 5, 2, 4), n3.fillRect(33, 5, 2, 4), n3.fillStyle = `#f2b84b`, n3.fillRect(34, 11, 2, 2), n3.fillStyle = `#c4ccd4`, n3.fillRect(28, 16, 4, 4), n3.fillStyle = `#4e5259`, n3.fillRect(12 + e3, 22, 3, 10), n3.fillRect(17 - e3, 22, 3, 10), n3.fillRect(25 + e3, 22, 3, 10), n3.fillRect(29 - e3, 22, 3, 10));
   });
+  let fountain = Z(56, 62, (c) => {
+    c.fillStyle = `#8c8882`, c.fillRect(6, 46, 44, 14), c.fillStyle = `#a8a39b`, c.fillRect(8, 44, 40, 5), c.fillStyle = `#4ba3cc`, c.fillRect(10, 42, 36, 4);
+    c.fillStyle = `#99948c`, c.fillRect(23, 22, 10, 24), c.fillStyle = `#b8b2a8`, c.fillRect(16, 20, 24, 5), c.fillRect(25, 10, 6, 12);
+    c.fillStyle = `#7bd3f7`, c.fillRect(26, 2, 4, 10), c.fillRect(21, 5, 3, 14), c.fillRect(32, 5, 3, 14), c.fillRect(15, 22, 2, 20), c.fillRect(39, 22, 2, 20);
+  }), banquetTable = Z(64, 38, (c) => {
+    c.fillStyle = `#634022`, c.fillRect(4, 16, 56, 6), c.fillStyle = `#4a2e16`, c.fillRect(8, 22, 6, 16), c.fillRect(50, 22, 6, 16), c.fillRect(29, 22, 6, 16);
+    c.fillStyle = `#e6dccb`, c.fillRect(10, 14, 44, 2);
+    for (let x of [14, 24, 34, 44]) c.fillStyle = `#d4a359`, c.fillRect(x, 8, 3, 6), c.fillStyle = `#ffdc7a`, c.fillRect(x, 5, 3, 3);
+    c.fillStyle = `#b58c4e`, c.fillRect(19, 10, 4, 4), c.fillRect(39, 10, 4, 4);
+  }), highTable = Z(68, 42, (c) => {
+    c.fillStyle = `#59361c`, c.fillRect(2, 18, 64, 7), c.fillStyle = `#3b2210`, c.fillRect(6, 25, 6, 17), c.fillRect(56, 25, 6, 17);
+    c.fillStyle = `#a62b2b`, c.fillRect(12, 18, 44, 14), c.fillStyle = `#d4a359`, c.fillRect(12, 30, 44, 2), c.fillRect(31, 6, 6, 12);
+    c.fillStyle = `#fff0a8`, c.fillRect(33, 3, 2, 3);
+  }), armorStand = Z(36, 66, (c) => {
+    c.fillStyle = `#4f3520`, c.fillRect(10, 58, 16, 8);
+    c.fillStyle = `#8e959e`, c.fillRect(12, 24, 12, 20), c.fillRect(13, 44, 4, 14), c.fillRect(19, 44, 4, 14);
+    c.fillStyle = `#aeb6c2`, c.fillRect(14, 10, 8, 12), c.fillRect(9, 24, 3, 14), c.fillRect(24, 24, 3, 14);
+    c.fillStyle = `#26292e`, c.fillRect(15, 14, 6, 2);
+    c.fillStyle = `#c2cbd6`, c.fillRect(27, 4, 2, 54), c.fillStyle = `#d4a359`, c.fillRect(25, 4, 6, 6);
+  }), bookshelfProp = Z(52, 62, (c) => {
+    c.fillStyle = `#4a2d18`, c.fillRect(4, 4, 44, 58), c.fillStyle = `#29170b`, c.fillRect(7, 8, 38, 48);
+    let cols = [`#a83232`, `#3268a8`, `#3a7a42`, `#c99838`, `#7d4294`, `#8a5230`];
+    for (let sy of [10, 22, 34, 46]) {
+      c.fillStyle = `#59371e`, c.fillRect(6, sy + 9, 40, 3);
+      for (let bx = 8; bx < 42; bx += 4) { c.fillStyle = cols[(bx + sy) % cols.length]; c.fillRect(bx, sy + (bx % 3 === 0 ? 1 : 0), 3, 9 - (bx % 3 === 0 ? 1 : 0)); }
+    }
+  }), cauldron = Z(38, 38, (c) => {
+    c.fillStyle = `#e06422`, c.fillRect(9, 31, 20, 6), c.fillStyle = `#f7ba4d`, c.fillRect(13, 30, 12, 4);
+    c.fillStyle = `#2b2e33`, c.beginPath(), c.arc(19, 21, 13, 0, Math.PI * 2), c.fill();
+    c.fillStyle = `#434852`, c.fillRect(7, 10, 24, 5), c.fillStyle = `#4ee07a`, c.fillRect(10, 8, 18, 4), c.fillStyle = `#b8ffd0`, c.fillRect(14, 5, 3, 3), c.fillRect(22, 3, 2, 3);
+  }), herbBed = Z(54, 34, (c) => {
+    c.fillStyle = `#5c3b20`, c.fillRect(4, 18, 46, 16), c.fillStyle = `#3b2614`, c.fillRect(7, 15, 40, 6);
+    for (let hx of [10, 20, 30, 39]) { c.fillStyle = `#2d6b34`, c.fillRect(hx, 8, 6, 10); c.fillStyle = hx % 20 === 10 ? `#f0c446` : `#78d2f5`, c.fillRect(hx + 1, 5, 4, 4); }
+  }), infirmaryBed = Z(52, 38, (c) => {
+    c.fillStyle = `#5e3d24`, c.fillRect(4, 12, 5, 26), c.fillRect(43, 16, 5, 22), c.fillRect(8, 22, 36, 10);
+    c.fillStyle = `#e6e2d8`, c.fillRect(8, 16, 36, 8), c.fillStyle = `#4a7da8`, c.fillRect(18, 17, 26, 8), c.fillStyle = `#ffffff`, c.fillRect(9, 13, 9, 5);
+  }), telescope = Z(40, 56, (c) => {
+    c.fillStyle = `#593a20`, c.fillRect(18, 24, 4, 30), c.fillRect(8, 50, 24, 4), c.fillStyle = `#c9983e`;
+    c.beginPath(), c.moveTo(6, 26), c.lineTo(32, 6), c.lineTo(36, 11), c.lineTo(10, 31), c.closePath(), c.fill();
+    c.fillStyle = `#8cd8ff`, c.fillRect(32, 6, 4, 4);
+  }), crystalTable = Z(44, 44, (c) => {
+    c.fillStyle = `#542259`, c.beginPath(), c.arc(22, 26, 15, 0, Math.PI * 2), c.fill();
+    c.fillStyle = `#c9983e`, c.fillRect(10, 36, 24, 6), c.fillStyle = `#7cc4f5`, c.beginPath(), c.arc(22, 13, 8, 0, Math.PI * 2), c.fill();
+    c.fillStyle = `#e6f7ff`, c.fillRect(18, 9, 4, 4);
+  }), bellMonument = Z(50, 62, (c) => {
+    c.fillStyle = `#5c3c22`, c.fillRect(6, 6, 6, 56), c.fillRect(38, 6, 6, 56), c.fillRect(4, 4, 42, 7);
+    c.fillStyle = `#d1a141`, c.beginPath(), c.moveTo(25, 13), c.lineTo(36, 42), c.lineTo(14, 42), c.closePath(), c.fill();
+    c.fillStyle = `#f2cf78`, c.fillRect(21, 18, 4, 20), c.fillStyle = `#7a5a24`, c.fillRect(23, 42, 4, 5);
+  }), boat = Z(62, 34, (c) => {
+    c.fillStyle = `#5e3c20`, c.beginPath(), c.moveTo(4, 16), c.lineTo(16, 30), c.lineTo(46, 30), c.lineTo(58, 16), c.closePath(), c.fill();
+    c.fillStyle = `#7d522d`, c.fillRect(14, 18, 34, 4), c.fillStyle = `#c49c5e`, c.fillRect(28, 16, 6, 12);
+  }), musicHarp = Z(42, 56, (c) => {
+    c.fillStyle = `#d4a359`, c.fillRect(10, 50, 22, 5), c.fillRect(12, 10, 4, 40), c.fillRect(12, 8, 22, 5);
+    c.beginPath(), c.moveTo(32, 10), c.quadraticCurveTo(36, 30, 14, 50), c.lineWidth = 4, c.strokeStyle = `#d4a359`, c.stroke();
+    c.fillStyle = `#f5e8c8`;
+    for (let sx = 17; sx <= 27; sx += 3) c.fillRect(sx, 13, 1, 32 - (sx - 17));
+  }), broomRack = Z(48, 48, (c) => {
+    c.fillStyle = `#54361d`, c.fillRect(6, 12, 36, 4), c.fillRect(8, 14, 4, 34), c.fillRect(36, 14, 4, 34);
+    for (let bx of [14, 23, 32]) { c.fillStyle = `#734926`, c.fillRect(bx, 6, 3, 28); c.fillStyle = `#c9a85c`, c.fillRect(bx - 2, 32, 7, 14); c.fillStyle = `#d4a359`, c.fillRect(bx - 2, 31, 7, 2); }
+  }), floatingCandles = Z(52, 78, (c) => {
+    for (let [cx, cy, ch] of [[10, 14, 14], [20, 6, 16], [28, 18, 13], [38, 9, 15], [44, 20, 12]]) {
+      c.fillStyle = `rgba(255, 206, 98, 0.28)`, c.beginPath(), c.arc(cx + 1, cy - 2, 6, 0, Math.PI * 2), c.fill();
+      c.fillStyle = `#fff6c8`, c.fillRect(cx, cy - 5, 2, 4);
+      c.fillStyle = `#ffaa3b`, c.fillRect(cx - 1, cy - 3, 4, 2);
+      c.fillStyle = `#efe5ce`, c.fillRect(cx - 1, cy, 4, ch);
+      c.fillStyle = `#d8cbb0`, c.fillRect(cx + 2, cy + 2, 1, ch - 2);
+    }
+  }), trophyCase = Z(48, 60, (c) => {
+    c.fillStyle = `#4d2f18`, c.fillRect(4, 4, 40, 56), c.fillStyle = `#2a190c`, c.fillRect(8, 8, 32, 46);
+    c.fillStyle = `rgba(148, 212, 236, 0.18)`, c.fillRect(8, 8, 32, 46);
+    c.fillStyle = `#694222`, c.fillRect(7, 28, 34, 3), c.fillRect(7, 46, 34, 3);
+    c.fillStyle = `#ffd257`, c.fillRect(20, 12, 8, 10), c.fillRect(22, 22, 4, 6), c.fillRect(19, 26, 10, 2);
+    c.fillStyle = `#c9d4e0`, c.fillRect(12, 33, 6, 10), c.fillStyle = `#e8b856`, c.fillRect(30, 32, 6, 11);
+  }), armchairSet = Z(56, 36, (c) => {
+    c.fillStyle = `#7a2222`, c.fillRect(4, 14, 14, 16), c.fillRect(38, 14, 14, 16);
+    c.fillStyle = `#a63232`, c.fillRect(6, 16, 10, 8), c.fillRect(40, 16, 10, 8);
+    c.fillStyle = `#d4a359`, c.fillRect(5, 29, 4, 6), c.fillRect(13, 29, 4, 6), c.fillRect(39, 29, 4, 6), c.fillRect(47, 29, 4, 6);
+    c.fillStyle = `#593920`, c.fillRect(21, 20, 14, 5), c.fillRect(25, 25, 6, 10);
+    c.fillStyle = `#f0e4cc`, c.fillRect(23, 17, 5, 3), c.fillStyle = `#d4a359`, c.fillRect(30, 16, 3, 4);
+  }), potionsRack = Z(50, 58, (c) => {
+    c.fillStyle = `#472c18`, c.fillRect(4, 4, 42, 54), c.fillStyle = `#26160b`, c.fillRect(7, 7, 36, 46);
+    for (let sy of [18, 33, 48]) c.fillStyle = `#613e22`, c.fillRect(6, sy, 38, 3);
+    let cols = [`#4ef08e`, `#c864f5`, `#f05454`, `#5ac8fa`, `#f5ca4c`];
+    for (let sy of [10, 25, 40]) for (let i = 0; i < 4; i++) {
+      let px = 11 + i * 8;
+      c.fillStyle = `#d9ecff`, c.fillRect(px + 1, sy, 3, 3);
+      c.fillStyle = cols[(i + sy) % cols.length], c.fillRect(px, sy + 2, 5, 6);
+    }
+  }), portraitEasel = Z(42, 58, (c) => {
+    c.fillStyle = `#4a301a`, c.fillRect(18, 42, 6, 16), c.fillRect(10, 52, 22, 5);
+    c.fillStyle = `#d4a359`, c.fillRect(6, 6, 30, 38), c.fillStyle = `#9e7432`, c.fillRect(8, 8, 26, 34);
+    c.fillStyle = `#382628`, c.fillRect(10, 10, 22, 30);
+    c.fillStyle = `#2a4482`, c.fillRect(14, 22, 14, 16), c.fillStyle = `#ecc5a1`, c.fillRect(17, 14, 8, 8);
+    c.fillStyle = `#d8dce2`, c.fillRect(17, 19, 8, 6);
+  }), fireplaceHearth = Z(62, 62, (c) => {
+    c.fillStyle = `#6e6860`, c.fillRect(6, 10, 50, 52), c.fillStyle = `#8a8278`, c.fillRect(4, 6, 54, 6);
+    c.fillStyle = `#4f4a44`, c.fillRect(12, 16, 38, 46);
+    c.fillStyle = `#1f1a18`, c.fillRect(16, 26, 30, 36);
+    c.fillStyle = `#59361c`, c.fillRect(20, 52, 22, 6);
+    c.fillStyle = `#e85c24`, c.beginPath(), c.arc(31, 46, 11, 0, Math.PI * 2), c.fill();
+    c.fillStyle = `#ffc24d`, c.beginPath(), c.arc(31, 45, 7, 0, Math.PI * 2), c.fill();
+    c.fillStyle = `#fff4b8`, c.fillRect(29, 36, 4, 10);
+    c.fillStyle = `#a63232`, c.fillRect(26, 12, 10, 10), c.fillStyle = `#e8be58`, c.fillRect(28, 14, 6, 5);
+  });
   return Ki = { pine: t2, tallPine: n2, snowPine: r2, cypress: i2, oak: a2, autumnOak: o2, gnarledTree: s2, palm: c2, tallGrass0: l2, tallGrass1: u2, rock0: d2, rock1: f2, spireRock: Z(52, 108, (e3) => {
     e3.fillStyle = `#4e4b47`, e3.beginPath(), e3.moveTo(4, 108), e3.lineTo(14, 52), e3.lineTo(24, 10), e3.lineTo(35, 38), e3.lineTo(47, 108), e3.closePath(), e3.fill(), e3.fillStyle = `#6b6761`, e3.beginPath(), e3.moveTo(14, 52), e3.lineTo(24, 10), e3.lineTo(27, 74), e3.lineTo(12, 92), e3.closePath(), e3.fill(), e3.fillStyle = `#383532`, e3.fillRect(28, 45, 11, 63);
   }), bush: p2, stump: Z(32, 30, (e3) => {
@@ -11460,7 +13705,7 @@ function ia() {
     e3.fillStyle = `#474c54`, e3.fillRect(8, 84, 8, 12), e3.fillStyle = `#606670`, e3.fillRect(10, 22, 4, 64), e3.fillStyle = `#2d3138`, e3.fillRect(6, 20, 12, 3), e3.fillRect(7, 4, 10, 3), e3.fillRect(9, 1, 6, 3), e3.fillStyle = `#f5a638`, e3.fillRect(8, 7, 8, 13), e3.fillStyle = `#fff4c2`, e3.fillRect(10, 9, 4, 9);
   }), tavernTable: Z(48, 34, (e3) => {
     e3.fillStyle = `#5c3b20`, e3.fillRect(4, 14, 40, 5), e3.fillStyle = `#422915`, e3.fillRect(8, 19, 5, 15), e3.fillRect(35, 19, 5, 15), e3.fillStyle = `#d4a359`, e3.fillRect(15, 8, 4, 6), e3.fillStyle = `#c4baa6`, e3.fillRect(27, 12, 8, 2);
-  }), herb: m2, herbMoon: h2, herbLily: g2, mushroom: _2, ore: v2, pearl: y2, alchemy: b2, forge: x2, animals: { deer: { f0: S2(0), f1: S2(2), dead: S2(0, true) }, rabbit: { f0: C2(0), f1: C2(1), dead: C2(0, true) }, boar: { f0: w2(0), f1: w2(2), dead: w2(0, true) }, wolf: { f0: T2(0), f1: T2(2), dead: T2(0, true) } } }, Ki;
+  }), fountain, banquetTable, highTable, armorStand, bookshelfProp, cauldron, herbBed, infirmaryBed, telescope, crystalTable, bellMonument, boat, musicHarp, broomRack, floatingCandles, trophyCase, armchairSet, potionsRack, portraitEasel, fireplaceHearth, herb: m2, herbMoon: h2, herbLily: g2, mushroom: _2, ore: v2, pearl: y2, alchemy: b2, forge: x2, animals: { deer: { f0: S2(0), f1: S2(2), dead: S2(0, true) }, rabbit: { f0: C2(0), f1: C2(1), dead: C2(0, true) }, boar: { f0: w2(0), f1: w2(2), dead: w2(0, true) }, wolf: { f0: T2(0), f1: T2(2), dead: T2(0, true) } } }, Ki;
 }
 function aa(e2, t2 = 0) {
   return !(e2 === 0 || e2 === 7 || e2 === 8 || (e2 === 4 || e2 === 5) && t2 >= 0.85);
@@ -11567,7 +13812,7 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
     globalThis.zkBiomes = r2.biomes;
     let p2 = ra(), m2 = ia(), h2 = this.buf32, g2 = this.pixelDepth;
     g2.fill(999);
-    let _2 = Math.cos(i2.angle), v2 = Math.sin(i2.angle), y2 = 0.66, b2 = -v2 * y2, x2 = _2 * y2, { camX: S2, camY: C2, camDist: w2 } = this.computeCameraPose(r2, i2, _2, v2, true), T2 = i2.cameraMode === `third` && w2 > 0.35, E2 = r2.waterLevel ?? 0.28, D2 = i2.sneaking && !i2.inWater ? -18 : 0, O2 = T2 ? Math.sin(i2.bobPhase) * 1.4 : Math.sin(i2.bobPhase) * (i2.inWater ? 2.5 : 3.5), k2 = Math.floor(135 + i2.pitch + D2 + O2), A2 = i2.diving ? 0.24 : i2.inWater ? 0.45 : i2.sneaking ? 0.36 : 0.62, j2 = T2 ? wi(r2, S2, C2) : i2.z, M2 = Math.max(0.36, 0.4 * w2), ee2 = T2 ? Math.max(i2.z + M2 + i2.jumpZ * 0.45, j2 + 0.44) : i2.z + A2 + i2.jumpZ * 0.45, N2 = this.getSkyColors(u2, d2), P2 = N2.daylight < 0.22, te2 = d2 === `storm` && Math.sin(s2 * 3.7) > 0.975 && Math.cos(s2 * 19) > 0.65 ? 0.55 : 0, ne2 = (i2.angle / (Math.PI * 2) % 1 + 1) % 1;
+    let _2 = Math.cos(i2.angle), v2 = Math.sin(i2.angle), y2 = 0.66, b2 = -v2 * y2, x2 = _2 * y2, { camX: S2, camY: C2, camDist: w2 } = this.computeCameraPose(r2, i2, _2, v2, true), T2 = i2.cameraMode === `third` && w2 > 0.35, E2 = r2.waterLevel ?? 0.28, D2 = i2.sneaking && !i2.inWater ? -18 : 0, O2 = 0, k2 = Math.floor(135 + i2.pitch + D2 + O2), A2 = i2.diving ? 0.24 : i2.inWater ? 0.45 : i2.sneaking ? 0.36 : 0.62, j2 = T2 ? wi(r2, S2, C2) : i2.z, M2 = Math.max(0.36, 0.4 * w2), ee2 = T2 ? Math.max(i2.z + M2 + i2.jumpZ * 0.45, j2 + 0.44) : i2.z + A2 + i2.jumpZ * 0.45, N2 = this.getSkyColors(u2, d2), P2 = N2.daylight < 0.22, te2 = d2 === `storm` && Math.sin(s2 * 3.7) > 0.975 && Math.cos(s2 * 19) > 0.65 ? 0.55 : 0, ne2 = (i2.angle / (Math.PI * 2) % 1 + 1) % 1;
     for (let e3 = 0; e3 < 270; e3++) {
       let t3 = e3 * 480;
       if (i2.diving) {
@@ -11675,17 +13920,39 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
       if (P2 && d2 !== `storm` && d2 !== `rain` && globalThis.zkMoon && globalThis.zkMoon.ready) {
         const M3 = globalThis.zkMoons && globalThis.zkMoons.length ? globalThis.zkMoons[Math.floor(Date.now() / 3e5) % globalThis.zkMoons.length] : globalThis.zkMoon;
         const mx = Math.floor(((0.25 - ne2 + 1.5) % 1 - 0.5) * 480 * 1.4 + 240), my = Math.floor(k2 - 72);
+        const ry = Math.min(M3.w, M3.h) * 0.48, rx = ry * ZMRS;
+        const rMaxY = Math.ceil(ry + 3), rMaxX = Math.ceil(rx + 3);
         if (mx > -40 && mx < 520 && my > -40 && my < 300) {
-          for (let yy = 0; yy < M3.h; yy++) for (let xx = 0; xx < M3.w; xx++) {
-            const sxp = mx - (M3.w >> 1) + xx, syp = my - (M3.h >> 1) + yy;
-            if (sxp < 0 || sxp >= 480 || syp < 0 || syp >= 270) continue;
-            const k22 = yy * M3.w + xx;
-            const al = M3.a[k22] / 255;
-            if (al <= 0) continue;
-            const idx = syp * 480 + sxp;
-            const c0 = h2[idx];
-            const r0 = c0 & 255, g0 = c0 >> 8 & 255, b0 = c0 >> 16 & 255;
-            h2[idx] = qi(Math.round(r0 + (M3.r[k22] - r0) * al), Math.round(g0 + (M3.g[k22] - g0) * al), Math.round(b0 + (M3.b[k22] - b0) * al));
+          const cx = (M3.w - 1) * 0.5, cy = (M3.h - 1) * 0.5, sampleRad = Math.min(M3.w, M3.h) * 0.415;
+          const isRed = M3.r[Math.floor(cy) * M3.w + Math.floor(cx)] > M3.b[Math.floor(cy) * M3.w + Math.floor(cx)] + 25;
+          for (let dy = -rMaxY; dy <= rMaxY; dy++) {
+            const syp = my + dy;
+            if (syp < 0 || syp >= 270) continue;
+            const ny = dy / ry;
+            for (let dx = -rMaxX; dx <= rMaxX; dx++) {
+              const sxp = mx + dx;
+              if (sxp < 0 || sxp >= 480) continue;
+              const nx = dx / rx;
+              const distNorm = Math.hypot(nx, ny);
+              if (distNorm > 1.24) continue;
+              const idx = syp * 480 + sxp;
+              const c0 = h2[idx];
+              const r0 = c0 & 255, g0 = c0 >> 8 & 255, b0 = c0 >> 16 & 255;
+              if (distNorm <= 1.0) {
+                const tx = Math.min(M3.w - 1, Math.max(0, Math.round(cx + nx * sampleRad)));
+                const ty = Math.min(M3.h - 1, Math.max(0, Math.round(cy + ny * sampleRad)));
+                const k22 = ty * M3.w + tx;
+                const edgeFade = distNorm > 0.90 ? Math.max(0, (1.0 - distNorm) / 0.10) : 1.0;
+                const al = Math.min(1, M3.a[k22] / 255) * edgeFade;
+                if (al <= 0) continue;
+                const limb = 1 - 0.18 * distNorm * distNorm;
+                h2[idx] = qi(Math.round(r0 + (M3.r[k22] * limb - r0) * al), Math.round(g0 + (M3.g[k22] * limb - g0) * al), Math.round(b0 + (M3.b[k22] * limb - b0) * al));
+              } else {
+                const halo = Math.max(0, (1.24 - distNorm) / 0.24) * 0.22;
+                const hr = isRed ? 210 : 195, hg = isRed ? 120 : 210, hb = isRed ? 88 : 235;
+                h2[idx] = qi(Math.min(255, Math.round(r0 + (hr - r0) * halo)), Math.min(255, Math.round(g0 + (hg - g0) * halo)), Math.min(255, Math.round(b0 + (hb - b0) * halo)));
+              }
+            }
           }
         }
       }
@@ -11731,7 +13998,8 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
         let v3 = qi(Math.round(42 + N2.daylight * 36), Math.round(52 + N2.daylight * 42), Math.round(60 + N2.daylight * 46));
       }
     }
-    let F2 = i2.diving ? 10 : d2 === `mist` ? 20 : 36, re2 = 194.4, ie2 = i2.diving ? 1.15 : d2 === `mist` ? 1.1 : d2 === `storm` ? 0.9 : d2 === `rain` ? 0.78 : 0.52, ae2 = r2.originX ?? 0, oe2 = r2.originY ?? 0, se2 = ae2 + r2.width, I2 = oe2 + r2.height, INR = r2.interiors ? r2.interiors.map((q2) => [q2.x + 0.2, q2.x + q2.w - 0.2, q2.y + 0.2, q2.y + q2.h - 0.2]) : null;
+    let isDaggerfordClear = r2.kingdomId === `daggerford` && !i2.diving && d2 !== `mist`;
+    let F2 = i2.diving ? 10 : d2 === `mist` ? 20 : isDaggerfordClear ? 46 : 36, re2 = 194.4, ie2 = i2.diving ? 1.15 : d2 === `mist` ? 1.1 : d2 === `storm` ? 0.9 : d2 === `rain` ? 0.78 : isDaggerfordClear ? 0.38 : 0.52, ae2 = r2.originX ?? 0, oe2 = r2.originY ?? 0, se2 = ae2 + r2.width, I2 = oe2 + r2.height, INR = r2.interiors ? r2.interiors.map((q2) => [q2.x + 0.2, q2.x + q2.w - 0.2, q2.y + 0.2, q2.y + q2.h - 0.2]) : null;
     window.__inR ??= (q2, t3, o3) => {
       for (let i3 = 0; i3 < q2.length; i3++) {
         let b3 = q2[i3];
@@ -11739,15 +14007,252 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
       }
       return false;
     };
+    let dirOrder = { N: 0, E: 1, S: 2, W: 3 };
+    let findExtHouse = (tx, ty, dSide, rx, ry) => {
+      if (!r2.interiors) return null;
+      for (let q = 0; q < r2.interiors.length; q++) {
+        let iq = r2.interiors[q];
+        if (tx >= iq.x && tx < iq.x + iq.w && ty >= iq.y && ty < iq.y + iq.h) {
+          let wf = null;
+          if (dSide === 0) {
+            if (rx > 0 && tx === iq.x) wf = `W`;
+            else if (rx < 0 && tx === iq.x + iq.w - 1) wf = `E`;
+          } else {
+            if (ry > 0 && ty === iq.y) wf = `N`;
+            else if (ry < 0 && ty === iq.y + iq.h - 1) wf = `S`;
+          }
+          return { iq, idx: q, worldFace: wf };
+        }
+      }
+      return null;
+    };
+    let nearHouses = [];
+    if (r2.interiors) {
+      let ovS = 0.04, ovP = 0.045;
+      for (let q = 0; q < r2.interiors.length; q++) {
+        let iq = r2.interiors[q];
+        let hm = globalThis.zkHouseModels?.[iq.modelKey];
+        if (!hm || !hm.ready) continue;
+        if (S2 >= iq.x - 0.15 && S2 <= iq.x + iq.w + 0.15 && C2 >= iq.y - 0.15 && C2 <= iq.y + iq.h + 0.15) continue;
+        let cx = iq.x + iq.w * 0.5, cy = iq.y + iq.h * 0.5;
+        if ((cx - S2) * (cx - S2) + (cy - C2) * (cy - C2) > (F2 + 6) * (F2 + 6)) continue;
+        let bz = bi(r2, Math.floor(iq.x), Math.floor(iq.y));
+        let hs = iq.heightScale || 5.25;
+        let ez = bz + hs * (1 - hm.eaveFrac), rz = bz + hs;
+        let fDir = iq.frontDir || `S`;
+        let slopes = [];
+        let addRoofPair = (ridgeAxis, vLow, uFlipLow, vHigh, uFlipHigh) => {
+          if (ridgeAxis === `x`) {
+            let midY = iq.y + iq.h * 0.5, halfH = iq.h * 0.5;
+            let rx0 = iq.x - ovS * iq.w, rx1 = iq.x + (1 + ovS) * iq.w;
+            slopes.push({
+              rx0, rx1, ry0: iq.y - ovP * iq.h, ry1: midY,
+              axis: `y`, ridgeCoord: midY, halfSpan: halfH, eaveSign: -1,
+              texStart: iq.x, texSpan: iq.w, uFlip: uFlipLow, viewIdx: vLow, shadeMul: 1.02
+            });
+            slopes.push({
+              rx0, rx1, ry0: midY, ry1: iq.y + (1 + ovP) * iq.h,
+              axis: `y`, ridgeCoord: midY, halfSpan: halfH, eaveSign: 1,
+              texStart: iq.x, texSpan: iq.w, uFlip: uFlipHigh, viewIdx: vHigh, shadeMul: 0.87
+            });
+          } else {
+            let midX = iq.x + iq.w * 0.5, halfW = iq.w * 0.5;
+            let ry0 = iq.y - ovS * iq.h, ry1 = iq.y + (1 + ovS) * iq.h;
+            slopes.push({
+              rx0: iq.x - ovP * iq.w, rx1: midX, ry0, ry1,
+              axis: `x`, ridgeCoord: midX, halfSpan: halfW, eaveSign: -1,
+              texStart: iq.y, texSpan: iq.h, uFlip: uFlipLow, viewIdx: vLow, shadeMul: 1.02
+            });
+            slopes.push({
+              rx0: midX, rx1: iq.x + (1 + ovP) * iq.w, ry0, ry1,
+              axis: `x`, ridgeCoord: midX, halfSpan: halfW, eaveSign: 1,
+              texStart: iq.y, texSpan: iq.h, uFlip: uFlipHigh, viewIdx: vHigh, shadeMul: 0.87
+            });
+          }
+        };
+        if (hm.gableAxis === `sides`) {
+          if (fDir === `S`) addRoofPair(`x`, 2, true, 0, false);
+          else if (fDir === `N`) addRoofPair(`x`, 0, true, 2, false);
+          else if (fDir === `E`) addRoofPair(`y`, 2, false, 0, true);
+          else addRoofPair(`y`, 0, false, 2, true);
+        } else {
+          if (fDir === `S`) addRoofPair(`y`, 1, false, 3, true);
+          else if (fDir === `N`) addRoofPair(`y`, 3, false, 1, true);
+          else if (fDir === `E`) addRoofPair(`x`, 3, true, 1, false);
+          else addRoofPair(`x`, 1, true, 3, false);
+        }
+        let ch = hm.chimney, chim = null;
+        if (ch) {
+          let wx0, wx1, wy0, wy1;
+          if (fDir === `S`) { wx0 = iq.x + ch.uF0 * iq.w; wx1 = iq.x + ch.uF1 * iq.w; wy0 = iq.y + (1 - ch.uD1) * iq.h; wy1 = iq.y + (1 - ch.uD0) * iq.h; }
+          else if (fDir === `N`) { wx0 = iq.x + (1 - ch.uF1) * iq.w; wx1 = iq.x + (1 - ch.uF0) * iq.w; wy0 = iq.y + ch.uD0 * iq.h; wy1 = iq.y + ch.uD1 * iq.h; }
+          else if (fDir === `E`) { wx0 = iq.x + (1 - ch.uD1) * iq.w; wx1 = iq.x + (1 - ch.uD0) * iq.w; wy0 = iq.y + (1 - ch.uF1) * iq.h; wy1 = iq.y + (1 - ch.uF0) * iq.h; }
+          else { wx0 = iq.x + ch.uD0 * iq.w; wx1 = iq.x + ch.uD1 * iq.w; wy0 = iq.y + ch.uF0 * iq.h; wy1 = iq.y + ch.uF1 * iq.h; }
+          let cz0 = Math.max(bz + 1.1, rz + ch.zBotOff), cz1 = rz + ch.zTopOff;
+          let cupolaTopZ = ch.kind === `spire` ? cz0 + (cz1 - cz0) * (ch.cupolaFrac || 0.46) : cz1;
+          chim = { cx0: wx0, cx1: wx1, cy0: wy0, cy1: wy1, cz0, cz1, cupolaTopZ, kind: ch.kind };
+        }
+        let dormers = [];
+        if (hm.dormers && hm.dormers.length) {
+          for (let di = 0; di < hm.dormers.length; di++) {
+            let ds = hm.dormers[di];
+            let sl = slopes.find((s) => s.viewIdx === ds.viewIdx);
+            if (!sl) continue;
+            let wU0 = sl.uFlip ? sl.texStart + (1 - ds.u1) * sl.texSpan : sl.texStart + ds.u0 * sl.texSpan;
+            let wU1 = sl.uFlip ? sl.texStart + (1 - ds.u0) * sl.texSpan : sl.texStart + ds.u1 * sl.texSpan;
+            let dFront = 0.56 * sl.halfSpan, dBack = 0.04 * sl.halfSpan;
+            let cF = sl.ridgeCoord + sl.eaveSign * dFront, cB = sl.ridgeCoord + sl.eaveSign * dBack;
+            let wx0 = sl.axis === `y` ? wU0 : Math.min(cF, cB), wx1 = sl.axis === `y` ? wU1 : Math.max(cF, cB);
+            let wy0 = sl.axis === `y` ? Math.min(cF, cB) : wU0, wy1 = sl.axis === `y` ? Math.max(cF, cB) : wU1;
+            let dzBot = ez + 0.40 * (rz - ez), dzTop = ez + 0.96 * (rz - ez);
+            let dzEave = dzBot + (dzTop - dzBot) * 0.60;
+            dormers.push({ ds, sl, wx0, wx1, wy0, wy1, wU0, wU1, dzBot, dzEave, dzTop });
+          }
+        }
+        nearHouses.push({ iq, hm, bz, hs, ez, rz, fDir, slopes, chim, dormers });
+      }
+    }
+    let cityForts = r2.cityForts || (r2.depth === 0 && !r2.isInfinite ? [{ x0: 13, y0: 15, x1: 51, y1: 48, gx0: 31, gx1: 33, gy0: 31, gy1: 33, kingdomId: r2.kingdomId || `daggerford` }] : null);
+    let nearCurtains = [], nearTowers = [], nearGates = [];
+    if (cityForts && cityForts.length) {
+      let maxR2 = (F2 + 3) * (F2 + 3);
+      let isNearBox = (x0, y0, x1, y1) => {
+        let cx = Math.max(x0, Math.min(S2, x1)), cy = Math.max(y0, Math.min(C2, y1));
+        let dx = cx - S2, dy = cy - C2;
+        if (dx * dx + dy * dy > maxR2) return false;
+        let mx = (x0 + x1) * 0.5 - S2, my = (y0 + y1) * 0.5 - C2;
+        let rad = Math.hypot((x1 - x0) * 0.5, (y1 - y0) * 0.5) + 0.6;
+        return mx * _2 + my * v2 > -rad;
+      };
+      for (let fi = 0; fi < cityForts.length; fi++) {
+        let cf = cityForts[fi];
+        let kId = cf.kingdomId || r2.kingdomId || `daggerford`;
+        let kw = p2.kingdomWalls[kId] || p2.kingdomWalls.daggerford;
+        let bz = bi(r2, cf.x0, cf.y0);
+        let zBot = bz - 0.55;
+        let zWalk = bz + 1.52, zKerb = bz + 1.66, zMerlon = bz + 2.02;
+        let zTTop = bz + 2.75, zTMerlon = bz + 3.22;
+        let zGSpring = bz + 1.52, zGPeak = bz + 2.18, zGTop = bz + 2.60, zGMerlon = bz + 3.00;
+        let gxA = cf.gx0 + 0.06, gxB = cf.gx1 + 0.94;
+        let gyA = cf.gy0 + 0.06, gyB = cf.gy1 + 0.94;
+        let cSegs = [];
+        if (!cf.skipNorthWall) {
+          cSegs.push(
+            { x0: cf.x0 + 1.18, y0: cf.y0 + 0.04, x1: cf.gx0 - 1.22, y1: cf.y0 + 0.96, axis: `x`, outSign: -1 },
+            { x0: cf.gx1 + 2.22, y0: cf.y0 + 0.04, x1: cf.x1 - 0.18, y1: cf.y0 + 0.96, axis: `x`, outSign: -1 }
+          );
+        }
+        cSegs.push(
+          { x0: cf.x0 + 1.18, y0: cf.y1 + 0.04, x1: cf.gx0 - 1.22, y1: cf.y1 + 0.96, axis: `x`, outSign: 1 },
+          { x0: cf.gx1 + 2.22, y0: cf.y1 + 0.04, x1: cf.x1 - 0.18, y1: cf.y1 + 0.96, axis: `x`, outSign: 1 },
+          { x0: cf.x0 + 0.04, y0: cf.y0 + 1.18, x1: cf.x0 + 0.96, y1: cf.gy0 - 1.22, axis: `y`, outSign: -1 },
+          { x0: cf.x0 + 0.04, y0: cf.gy1 + 2.22, x1: cf.x0 + 0.96, y1: cf.y1 - 0.18, axis: `y`, outSign: -1 },
+          { x0: cf.x1 + 0.04, y0: cf.y0 + 1.18, x1: cf.x1 + 0.96, y1: cf.gy0 - 1.22, axis: `y`, outSign: 1 },
+          { x0: cf.x1 + 0.04, y0: cf.gy1 + 2.22, x1: cf.x1 + 0.96, y1: cf.y1 - 0.18, axis: `y`, outSign: 1 }
+        );
+        for (let ci = 0; ci < cSegs.length; ci++) {
+          let cs = cSegs[ci];
+          if (cs.x1 <= cs.x0 + 0.1 || cs.y1 <= cs.y0 + 0.1) continue;
+          if (!isNearBox(cs.x0, cs.y0, cs.x1, cs.y1)) continue;
+          let u0 = cs.axis === `x` ? cs.x0 : cs.y0, u1 = cs.axis === `x` ? cs.x1 : cs.y1;
+          let len = u1 - u0, numP = Math.max(1, Math.round(len / 1.18)), per = len / numP, mW = per * 0.62;
+          let mx0 = cs.axis === `x` ? cs.x0 : (cs.outSign < 0 ? cs.x0 : cs.x1 - 0.28);
+          let mx1 = cs.axis === `x` ? cs.x1 : (cs.outSign < 0 ? cs.x0 + 0.28 : cs.x1);
+          let my0 = cs.axis === `y` ? cs.y0 : (cs.outSign < 0 ? cs.y0 : cs.y1 - 0.28);
+          let my1 = cs.axis === `y` ? cs.y1 : (cs.outSign < 0 ? cs.y0 + 0.28 : cs.y1);
+          let kx0 = cs.axis === `x` ? cs.x0 : (cs.outSign < 0 ? cs.x1 - 0.14 : cs.x0);
+          let kx1 = cs.axis === `x` ? cs.x1 : (cs.outSign < 0 ? cs.x1 : cs.x0 + 0.14);
+          let ky0 = cs.axis === `y` ? cs.y0 : (cs.outSign < 0 ? cs.y1 - 0.14 : cs.y0);
+          let ky1 = cs.axis === `y` ? cs.y1 : (cs.outSign < 0 ? cs.y1 : cs.y0 + 0.14);
+          nearCurtains.push({ ...cs, kw, bz, zBot, zWalk, zKerb, zMerlon, u0, u1, per, mW, mx0, mx1, my0, my1, kx0, kx1, ky0, ky1 });
+        }
+        let addTower = (cx, cy, hw, hasBanner, bannerAxis) => {
+          let x0 = cx - hw, x1 = cx + hw, y0 = cy - hw, y1 = cy + hw;
+          if (!isNearBox(x0, y0, x1, y1)) return;
+          let mSz = 0.42;
+          nearTowers.push({
+            x0, x1, y0, y1, w: hw * 2, kw, bz, zBot, zTop: zTTop, zMerlon: zTMerlon,
+            hasBanner, bannerAxis,
+            cMerlons: [
+              [x0, y0, x0 + mSz, y0 + mSz],
+              [x1 - mSz, y0, x1, y0 + mSz],
+              [x0, y1 - mSz, x0 + mSz, y1],
+              [x1 - mSz, y1 - mSz, x1, y1]
+            ]
+          });
+        };
+        addTower(cf.x0 + 0.5, cf.y0 + 0.5, 0.68, false, ``);
+        addTower(cf.x1 + 0.5, cf.y0 + 0.5, 0.68, false, ``);
+        addTower(cf.x0 + 0.5, cf.y1 + 0.5, 0.68, false, ``);
+        addTower(cf.x1 + 0.5, cf.y1 + 0.5, 0.68, false, ``);
+        if (!cf.skipNorthWall) {
+          addTower(cf.gx0 - 0.58, cf.y0 + 0.5, 0.64, true, `y`);
+          addTower(cf.gx1 + 1.58, cf.y0 + 0.5, 0.64, true, `y`);
+        }
+        addTower(cf.gx0 - 0.58, cf.y1 + 0.5, 0.64, true, `y`);
+        addTower(cf.gx1 + 1.58, cf.y1 + 0.5, 0.64, true, `y`);
+        addTower(cf.x0 + 0.5, cf.gy0 - 0.58, 0.64, true, `x`);
+        addTower(cf.x0 + 0.5, cf.gy1 + 1.58, 0.64, true, `x`);
+        addTower(cf.x1 + 0.5, cf.gy0 - 0.58, 0.64, true, `x`);
+        addTower(cf.x1 + 0.5, cf.gy1 + 1.58, 0.64, true, `x`);
+        let gDefs = [];
+        if (!cf.skipNorthWall) {
+          gDefs.push({ x0: gxA, x1: gxB, y0: cf.y0 + 0.03, y1: cf.y0 + 0.97, axis: `x`, outSign: -1 });
+        }
+        gDefs.push(
+          { x0: gxA, x1: gxB, y0: cf.y1 + 0.03, y1: cf.y1 + 0.97, axis: `x`, outSign: 1 },
+          { x0: cf.x0 + 0.03, x1: cf.x0 + 0.97, y0: gyA, y1: gyB, axis: `y`, outSign: -1 },
+          { x0: cf.x1 + 0.03, x1: cf.x1 + 0.97, y0: gyA, y1: gyB, axis: `y`, outSign: 1 }
+        );
+        for (let gi = 0; gi < gDefs.length; gi++) {
+          let gd = gDefs[gi];
+          if (!isNearBox(gd.x0, gd.y0, gd.x1, gd.y1)) continue;
+          let g0 = gd.axis === `x` ? gd.x0 : gd.y0, g1 = gd.axis === `x` ? gd.x1 : gd.y1;
+          let gMid = (g0 + g1) * 0.5, archHalf = Math.max(0.4, (g1 - g0) * 0.5 - 0.14);
+          let mx0 = gd.axis === `x` ? gd.x0 : (gd.outSign < 0 ? gd.x0 : gd.x1 - 0.24);
+          let mx1 = gd.axis === `x` ? gd.x1 : (gd.outSign < 0 ? gd.x0 + 0.24 : gd.x1);
+          let my0 = gd.axis === `y` ? gd.y0 : (gd.outSign < 0 ? gd.y0 : gd.y1 - 0.24);
+          let my1 = gd.axis === `y` ? gd.y1 : (gd.outSign < 0 ? gd.y0 + 0.24 : gd.y1);
+          let lenG = g1 - g0, numPG = Math.max(2, Math.round(lenG / 0.85)), perG = lenG / numPG, mWG = perG * 0.58;
+          nearGates.push({ ...gd, kw, bz, zBot, zSpring: zGSpring, zPeak: zGPeak, zTop: zGTop, zMerlon: zGMerlon, g0, g1, gMid, archHalf, archRise: zGPeak - zGSpring, mx0, mx1, my0, my1, perG, mWG });
+        }
+      }
+    }
+    let castleZones = r2.castleZones || null;
+    let findCastleZone = (px, py) => {
+      if (!castleZones) return null;
+      for (let zi = castleZones.length - 1; zi >= 0; zi--) {
+        let z = castleZones[zi];
+        if (px >= z.x && px < z.x + z.w && py >= z.y && py < z.y + z.h) return z;
+      }
+      return null;
+    };
+    let playerCastleZone = findCastleZone(S2, C2);
+    let nearCastleStructs = [];
+    if (r2.castleStructures && r2.castleStructures.length) {
+      let maxCR = (F2 + 12) * (F2 + 12);
+      let ca = p2.castleAssets;
+      for (let si = 0; si < r2.castleStructures.length; si++) {
+        let st = r2.castleStructures[si];
+        let sx = st.cx ?? ((st.x0 + st.x1) * 0.5), sy = st.cy ?? ((st.y0 + st.y1) * 0.5);
+        let dx = sx - S2, dy = sy - C2;
+        let boundR = st.r ? st.r + 1.5 : Math.hypot((st.x1 - st.x0) * 0.5, (st.y1 - st.y0) * 0.5) + 1.5;
+        if (dx * dx + dy * dy > maxCR + boundR * boundR) continue;
+        if (dx * _2 + dy * v2 < -boundR) continue;
+        let bz = st.bz ?? 0.62;
+        let tex = st.texKind === `slate` ? ca.slateRoof : st.texKind === `greenhouse` ? ca.greenhouseGlass : st.texKind === `enchanted` ? ca.enchantedCeiling : st.texKind === `wood` ? p2.woodFloor : st.texKind === `stained` ? p2.walls[20] : ca.stoneAshlar;
+        nearCastleStructs.push({ ...st, bz, z0: bz + (st.z0Off ?? -0.2), z1: bz + (st.z1Off ?? 2.4), tex, stoneTex: ca.stoneAshlar, slateTex: ca.slateRoof, glassTex: ca.greenhouseGlass });
+      }
+    }
     for (let e3 = 0; e3 < 480; e3++) {
       let t3 = 2 * e3 / 480 - 1, n3 = _2 + b2 * t3, a3 = v2 + x2 * t3, o3 = Math.floor(S2), c3 = Math.floor(C2), l3 = n3 === 0 ? 1e30 : Math.abs(1 / n3), u3 = a3 === 0 ? 1e30 : Math.abs(1 / a3), f3 = 0, m3 = 0, y3 = 0, w3 = 0;
       n3 < 0 ? (f3 = -1, y3 = (S2 - o3) * l3) : (f3 = 1, y3 = (o3 + 1 - S2) * l3), a3 < 0 ? (m3 = -1, w3 = (C2 - c3) * u3) : (m3 = 1, w3 = (c3 + 1 - C2) * u3);
       let T3 = false, D3 = 0, O3 = 0, A3 = 0;
       for (; !T3 && A3 < 44 && (A3++, y3 < w3 ? (y3 += l3, o3 += f3, D3 = 0) : (w3 += u3, c3 += m3, D3 = 1), !(o3 < ae2 || c3 < oe2 || o3 >= se2 || c3 >= I2)); ) {
         let e4 = vi(r2, o3, c3);
-        if (e4 !== 0) {
+        if (e4 !== 0 && e4 !== 14) {
           let t4 = r2.openDoors[`${o3},${c3}`] ?? 0;
-          (e4 === 7 || aa(e4, t4)) && (T3 = true, O3 = e4);
+          if (e4 === 7 || aa(e4, t4)) { T3 = true; O3 = e4; }
         }
       }
       let j3 = T3 ? D3 === 0 ? Math.max(0.12, y3 - l3) : Math.max(0.12, w3 - u3) : 999, M3 = Math.min(F2, j3 + 0.08), te3 = 269, ne3 = 0.12, L3 = S2 + n3 * ne3, ce3 = C2 + a3 * ne3, le3 = wi(r2, L3, ce3), ue2 = 270, de2 = -1, fe2 = 999, R2 = i2.diving ? 12 : N2.fogR, pe2 = i2.diving ? 58 : N2.fogG, me2 = i2.diving ? 84 : N2.fogB, he2 = 0.2;
@@ -11760,8 +14265,13 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
           e4 < ue2 && (ue2 = Math.max(0, e4), fe2 = Math.min(fe2, he2)), e4 > de2 && (de2 = Math.min(269, e4));
         }
         if (c4 < te3) {
-          let n4 = Math.max(0, c4), i3 = te3 - n4 + 1, a4 = xi(r2, Math.floor(t4), Math.floor(o4)), l4 = (s3 - le3) / Math.max(0.02, he2 - ne3), u4 = a4 !== `city` && a4 !== `ruins` && l4 > 0.34, f4 = p2.plainsGrass, m4 = INR ? window.__inR(INR, t4, o4) : false, _3 = a4 !== `city` && s3 >= E2 + 0.04 && (Math.abs(o4 - (32.5 + Math.sin(t4 * 0.18) * 3.8)) < 0.95 && t4 >= 45 && t4 <= 58 || Math.abs(t4 - (20.5 + Math.cos(o4 * 0.16) * 3.2)) < 0.9 && o4 >= 8 && o4 <= 20);
-          m4 ? f4 = a4 === `temple` ? p2.templeMarble : p2.woodFloor : a4 === `city` ? f4 = p2.cityCobble : a4 === `temple` ? f4 = p2.templeMarble : a4 === `ruins` ? f4 = p2.ruinsStone : s3 < E2 - 0.03 ? f4 = p2.seabed : s3 < E2 + 0.05 ? f4 = p2.sandShore : a4 === `desert` ? f4 = p2.desertSand : a4 === `swamp` ? f4 = p2.swampMoss : a4 === `volcanic` ? f4 = p2.volcanicBasalt : a4 === `tundra` || a4 === `hills` && (r2.kingdomId === `wrothgar` || d2 === `snow`) && s3 >= 0.42 ? f4 = p2.snowPeak : u4 ? f4 = s3 > 1.05 ? p2.mountainGranite : p2.hillRock : s3 >= 2.15 || d2 === `snow` && !m4 && s3 >= 0.85 ? f4 = p2.snowPeak : _3 ? f4 = p2.dirtTrail : a4 === `mountain` ? f4 = p2.mountainGranite : a4 === `hills` ? f4 = p2.hillRock : a4 === `forest` && (f4 = p2.forestFloor);
+          let n4 = Math.max(0, c4), i3 = te3 - n4 + 1, a4 = xi(r2, Math.floor(t4), Math.floor(o4)), l4 = (s3 - le3) / Math.max(0.02, he2 - ne3), u4 = a4 !== `city` && a4 !== `ruins` && l4 > 0.34, f4 = p2.plainsGrass, m4 = INR ? window.__inR(INR, t4, o4) : false, czHit = findCastleZone(t4, o4), _3 = a4 !== `city` && s3 >= E2 + 0.04 && (Math.abs(o4 - (32.5 + Math.sin(t4 * 0.18) * 3.8)) < 0.95 && t4 >= 45 && t4 <= 58 || Math.abs(t4 - (20.5 + Math.cos(o4 * 0.16) * 3.2)) < 0.9 && o4 >= 8 && o4 <= 20);
+          if (czHit && czHit.groundKind) {
+            let ca = p2.castleAssets, gk = czHit.groundKind;
+            f4 = gk === `water` ? ca.waterFloor : gk === `marble` ? ca.castleMarble : gk === `carpetRed` ? ca.carpetRed : gk === `carpetGreen` ? ca.carpetGreen : gk === `carpetBlue` ? ca.carpetBlue : gk === `carpetGold` ? ca.carpetGold : gk === `wood` ? p2.woodFloor : gk === `grass` ? p2.plainsGrass : gk === `ashlar` ? ca.stoneAshlar : p2.cityCobble;
+          } else {
+            m4 ? f4 = a4 === `temple` ? p2.templeMarble : p2.woodFloor : a4 === `city` ? f4 = p2.cityCobble : a4 === `temple` ? f4 = p2.templeMarble : a4 === `ruins` ? f4 = p2.ruinsStone : s3 < E2 - 0.03 ? f4 = p2.seabed : s3 < E2 + 0.05 ? f4 = p2.sandShore : a4 === `desert` ? f4 = p2.desertSand : a4 === `swamp` ? f4 = p2.swampMoss : a4 === `volcanic` ? f4 = p2.volcanicBasalt : a4 === `tundra` || a4 === `hills` && (r2.kingdomId === `wrothgar` || d2 === `snow`) && s3 >= 0.42 ? f4 = p2.snowPeak : u4 ? f4 = s3 > 1.05 ? p2.mountainGranite : p2.hillRock : s3 >= 2.15 || d2 === `snow` && !m4 && s3 >= 0.85 ? f4 = p2.snowPeak : _3 ? f4 = p2.dirtTrail : a4 === `mountain` ? f4 = p2.mountainGranite : a4 === `hills` ? f4 = p2.hillRock : a4 === `forest` && (f4 = p2.forestFloor);
+          }
           let v3 = (s3 - wi(r2, t4 + 0.35, o4 - 0.35)) * 1.15, y4 = Math.max(0.42, Math.min(1.22, N2.ambient * (0.94 + v3) - (u4 ? 0.08 : 0)));
           for (let r3 = n4; r3 <= te3; r3++) {
             let c5 = i3 <= 1 ? 0 : (r3 - n4) / (i3 - 1), l5 = t4 + (L3 - t4) * c5, d3 = o4 + (ce3 - o4) * c5, _4 = s3 + (le3 - s3) * c5, v4 = he2 + (ne3 - he2) * c5, b3 = a4 === `city` || m4 || f4 === p2.cityCobble ? 1 : 0.42, x3 = u4 ? Math.floor((l5 + d3) * 0.72 * J) & 63 : Math.floor(l5 * b3 * J) & 63, S3 = u4 ? Math.floor(_4 * 1.65 * J) & 63 : Math.floor(d3 * b3 * J) & 63, C3 = f4[S3 * J + x3], w4 = Math.min(0.92, Math.min(1, v4 / F2) ** 1.35 * ie2), T4 = 1 - w4, E3 = y4 * (a4 === `city` ? 1 : 1 + Math.sin(l5 * 0.37 + d3 * 0.23) * Math.cos(d3 * 0.31 - l5 * 0.19) * 0.095), D4 = Math.min(255, (C3 & 255) * E3), O4 = Math.min(255, (C3 >> 8 & 255) * E3), k3 = Math.min(255, (C3 >> 16 & 255) * E3);
@@ -11782,78 +14292,99 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
           h2[t5 * 480 + e3] = qi(f4, p3, m4), g2[t5 * 480 + e3] = Math.min(n5, r4);
         }
       }
+      let drawHouseFaceColumn = (iq, wf, txCoord, tyCoord, dSide, dist, hitCoord, baseZ, maxTopScreen) => {
+        let hm = globalThis.zkHouseModels?.[iq.modelKey];
+        if (!hm || !hm.ready) return false;
+        let hScale = iq.heightScale || 5.25;
+        let fDir = iq.frontDir || `S`;
+        let viewIdx = (dirOrder[wf] - dirOrder[fDir] + 4) % 4;
+        let hx = dSide === 0 ? txCoord + (n3 < 0 ? 1 : 0) : hitCoord;
+        let hy = dSide === 1 ? tyCoord + (a3 < 0 ? 1 : 0) : hitCoord;
+        let uFace = 0;
+        if (wf === `S`) uFace = (hx - iq.x) / iq.w;
+        else if (wf === `N`) uFace = 1 - (hx - iq.x) / iq.w;
+        else if (wf === `E`) uFace = 1 - (hy - iq.y) / iq.h;
+        else uFace = (hy - iq.y) / iq.h;
+        uFace = Math.max(0, Math.min(0.999, uFace));
+        let isGable = hm.gableAxis === `frontBack` ? (viewIdx === 0 || viewIdx === 2) : (viewIdx === 1 || viewIdx === 3);
+        let wallZTop = isGable
+          ? baseZ + hScale * (1 - 2 * hm.eaveFrac * Math.abs(uFace - 0.5))
+          : baseZ + hScale * (1 - hm.eaveFrac);
+        let colBuf = hm.views[viewIdx], tw = hm.texW, th = hm.texH;
+        let botS = Math.floor(k2 - (baseZ - ee2) * re2 / dist);
+        let fullTopS = Math.floor(k2 - (baseZ + hScale - ee2) * re2 / dist);
+        let wallTopS = Math.floor(k2 - (wallZTop - ee2) * re2 / dist);
+        let uStart = Math.max(0, wallTopS), uEnd = Math.min(maxTopScreen, botS);
+        if (uEnd < uStart) return true;
+        let shade = Math.max(0.35, N2.ambient * (1.05 - dist / F2 * 0.42)) * (dSide === 1 ? 0.88 : 1);
+        let fog = Math.min(0.9, Math.min(1, dist / F2) ** 1.4 * ie2), invFog = 1 - fog;
+        let span = Math.max(1, botS - fullTopS);
+        let uTxBase = Math.min(tw - 1, Math.max(0, Math.floor(uFace * tw)));
+        for (let r3 = uStart; r3 <= uEnd; r3++) {
+          let vFrac = (r3 - fullTopS) / span;
+          let tyPx = Math.min(th - 1, Math.max(0, Math.floor(vFrac * th)));
+          let px = colBuf[tyPx * tw + uTxBase];
+          if ((px >>> 24) < 128) continue;
+          if (dist >= g2[r3 * 480 + e3]) continue;
+          let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+          let glow = P2 && ((pr > 185 && pg > 125 && pb < 120) || (pg > 175 && pb > 175 && pr < 120)) ? 1.18 : shade;
+          let fr = Math.min(255, pr * glow * invFog + N2.fogR * fog | 0);
+          let fg2 = Math.min(255, pg * glow * invFog + N2.fogG * fog | 0);
+          let fb = Math.min(255, pb * glow * invFog + N2.fogB * fog | 0);
+          h2[r3 * 480 + e3] = qi(fr, fg2, fb);
+          g2[r3 * 480 + e3] = dist;
+        }
+        return true;
+      };
       if (T3 && j3 < F2) {
-        let t4 = bi(r2, o3, c3), i3 = O3 === 12 ? 1.28 : O3 === 7 ? 1.05 : 1.12, s3 = Math.floor(k2 - (t4 - ee2) * re2 / j3), l4 = Math.floor(k2 - (t4 + i3 - ee2) * re2 / j3), u4 = Math.max(0, l4), f4 = Math.min(te3, s3), m4 = D3 === 0 ? C2 + j3 * a3 : S2 + j3 * n3;
-        if (m4 -= Math.floor(m4), O3 === 4 || O3 === 5) {
-          let e4 = r2.openDoors[`${o3},${c3}`] ?? 0;
-          m4 = (m4 + e4 * 0.5) % 1;
-        }
-        let _3 = Math.floor(m4 * J);
-        D3 === 0 && n3 > 0 && (_3 = J - _3 - 1), D3 === 1 && a3 < 0 && (_3 = J - _3 - 1), _3 = Math.max(0, Math.min(63, _3));
-        let bIdx = 0;
-        if ((O3 === 10 || O3 === 11) && r2.interiors) {
-          for (let q = 0; q < r2.interiors.length; q++) {
-            let iq = r2.interiors[q];
-            if (o3 >= iq.x && o3 < iq.x + iq.w && c3 >= iq.y && c3 < iq.y + iq.h) {
-              bIdx = q;
-              break;
+        let t4 = bi(r2, o3, c3), hHit = findExtHouse(o3, c3, D3, n3, a3);
+        let hitCoord = D3 === 0 ? C2 + j3 * a3 : S2 + j3 * n3;
+        let drewModel = hHit && hHit.worldFace && drawHouseFaceColumn(hHit.iq, hHit.worldFace, o3, c3, D3, j3, hitCoord, t4, te3);
+        if (!drewModel) {
+          let isExtLegacy = (O3 === 10 || O3 === 11) || (hHit && hHit.worldFace && (O3 === 4 || O3 === 5));
+          let i3 = O3 === 12 ? 1.38 : O3 === 7 ? 1.05 : O3 >= 20 && O3 <= 31 ? 2.25 : hHit ? 1.34 : 1.12, s3 = Math.floor(k2 - (t4 - ee2) * re2 / j3), l4 = Math.floor(k2 - (t4 + i3 - ee2) * re2 / j3), u4 = Math.max(0, l4), f4 = Math.min(te3, s3), m4 = hitCoord;
+          m4 -= Math.floor(m4);
+          let _3 = Math.floor(m4 * J);
+          D3 === 0 && n3 > 0 && (_3 = J - _3 - 1), D3 === 1 && a3 < 0 && (_3 = J - _3 - 1), _3 = Math.max(0, Math.min(63, _3));
+          let bIdx = hHit ? hHit.idx : 0;
+          let v3 = O3 === 10 || (hHit && !hHit.worldFace && O3 !== 4 && O3 !== 5) ? p2.houseVariants[bIdx % p2.houseVariants.length] : p2.walls[O3] || p2.walls[10], y4 = Math.max(0.32, N2.ambient * (1.05 - j3 / F2 * 0.45));
+          D3 === 1 && (y4 *= 0.84);
+          let b3 = Math.min(0.9, Math.min(1, j3 / F2) ** 1.4 * ie2), x3 = 1 - b3;
+          if (f4 >= u4) {
+            let t5 = J / Math.max(1, s3 - l4), n4 = (u4 - l4) * t5;
+            for (let r3 = u4; r3 <= f4; r3++) {
+              let i4 = n4 & 63;
+              n4 += t5;
+              let a4 = v3[i4 * J + _3], o4 = a4 & 255, s4 = a4 >> 8 & 255, c4 = a4 >> 16 & 255, l5 = (O3 === 10 || O3 === 11) && o4 > 205 && s4 > 145 && P2 ? 1.1 : y4, u5 = o4 * l5 * x3 + N2.fogR * b3 | 0, d3 = s4 * l5 * x3 + N2.fogG * b3 | 0, f5 = c4 * l5 * x3 + N2.fogB * b3 | 0;
+              h2[r3 * 480 + e3] = qi(Math.min(255, u5), Math.min(255, d3), Math.min(255, f5)), g2[r3 * 480 + e3] = j3;
             }
+            te3 = Math.min(te3, u4 - 1);
           }
-        }
-        let v3 = O3 === 10 ? p2.houseVariants[bIdx % p2.houseVariants.length] : p2.walls[O3] || p2.walls[10], y4 = Math.max(0.32, N2.ambient * (1.05 - j3 / F2 * 0.45));
-        D3 === 1 && (y4 *= 0.84);
-        let b3 = Math.min(0.9, Math.min(1, j3 / F2) ** 1.4 * ie2), x3 = 1 - b3;
-        if (f4 >= u4) {
-          let t5 = J / Math.max(1, s3 - l4), n4 = (u4 - l4) * t5;
-          for (let r3 = u4; r3 <= f4; r3++) {
-            let i4 = n4 & 63;
-            n4 += t5;
-            let a4 = v3[i4 * J + _3], o4 = a4 & 255, s4 = a4 >> 8 & 255, c4 = a4 >> 16 & 255, l5 = (O3 === 10 || O3 === 11) && o4 > 205 && s4 > 145 && P2 ? 1.1 : y4, u5 = o4 * l5 * x3 + N2.fogR * b3 | 0, d3 = s4 * l5 * x3 + N2.fogG * b3 | 0, f5 = c4 * l5 * x3 + N2.fogB * b3 | 0;
-            h2[r3 * 480 + e3] = qi(Math.min(255, u5), Math.min(255, d3), Math.min(255, f5)), g2[r3 * 480 + e3] = j3;
-          }
-          te3 = Math.min(te3, u4 - 1);
-        }
-        if ((O3 === 10 || O3 === 11) && te3 > 0) {
-          let r3 = 0.1, l5 = j3 - 0.18, u5 = Math.floor(k2 - (t4 + i3 - r3 - ee2) * re2 / l5), v4 = Math.min(u5 + 4, f4, s3 - 1, 269);
-          if (u5 >= 0 && v4 >= u5) {
-            let t5 = Math.min(0.9, Math.min(1, l5 / F2) ** 1.4 * ie2), n4 = 1 - t5, r4 = N2.ambient * 0.8;
-            for (let i5 = u5; i5 <= v4; i5++) {
-              let a4 = i5 === u5, o4 = (a4 ? 104 : 74) * r4 * n4 + N2.fogR * t5, s4 = (a4 ? 76 : 52) * r4 * n4 + N2.fogG * t5, c4 = (a4 ? 46 : 28) * r4 * n4 + N2.fogB * t5;
-              h2[i5 * 480 + e3] = qi(Math.min(255, o4), Math.min(255, s4), Math.min(255, c4)), g2[i5 * 480 + e3] = l5;
-            }
-            let i4 = Math.min(v4 + 3, f4, s3 - 1, 269);
-            for (let t6 = v4 + 1; t6 <= i4; t6++) {
-              let n5 = t6 * 480 + e3, r5 = h2[n5], i5 = t6 === v4 + 1 ? 0.55 : 0.72, a4 = (r5 & 255) * i5 | 0, o4 = (r5 >> 8 & 255) * i5 | 0;
-              h2[n5] = 255 << 24 | (r5 >> 16 & 255) * i5 << 16 | o4 << 8 | a4;
-            }
-          }
-          let rfTint = bIdx % 4 === 1 ? [1.06, 0.85, 0.78] : bIdx % 4 === 2 ? [0.74, 0.85, 0.84] : bIdx % 4 === 3 ? [0.7, 0.7, 0.78] : [1, 1, 1];
-          let y5 = Math.min(te3, u5 + 1), b4 = u5;
-          for (let o4 = 0; o4 <= 13; o4++) {
-            let s4 = o4 / 13, c4 = l5 + s4 * 0.94, u6 = t4 + i3 - r3 + s4 * 0.94, f5 = Math.floor(k2 - (u6 - ee2) * re2 / c4), m5 = Math.max(0, f5);
-            if (m5 < y5) {
-              let t5 = S2 + n3 * c4, r4 = C2 + a3 * c4, i4 = t5 * J & 63, l6 = r4 * J & 63, u7 = o4 >= 12, _4 = d2 === `snow` ? p2.snowRoof : p2.roofTile, v5 = u7 ? d2 === `snow` ? qi(236, 240, 248) : qi(176, 146, 116) : _4[l6 * J + i4], x4 = Math.min(0.9, Math.min(1, c4 / F2) ** 1.4 * ie2), w4 = 1 - x4, T4 = N2.ambient * (o4 === 0 ? 0.68 : 0.92 - s4 * 0.1), rt0 = d2 === `snow` || u7 ? 1 : rfTint[0], rt1 = d2 === `snow` || u7 ? 1 : rfTint[1], rt2 = d2 === `snow` || u7 ? 1 : rfTint[2], E3 = (v5 & 255) * T4 * rt0 * w4 + N2.fogR * x4 | 0, D4 = (v5 >> 8 & 255) * T4 * rt1 * w4 + N2.fogG * x4 | 0, O4 = (v5 >> 16 & 255) * T4 * rt2 * w4 + N2.fogB * x4 | 0, k3 = qi(Math.min(255, E3), Math.min(255, D4), Math.min(255, O4));
-              for (let t6 = m5; t6 < y5; t6++) h2[t6 * 480 + e3] = k3, g2[t6 * 480 + e3] = c4;
-              y5 = m5, b4 = f5;
-            }
-          }
-          if ((O3 === 10 || O3 === 11) && Y(o3, c3, 977) < 0.3 && m4 >= 0.3 && m4 <= 0.68 && b4 > 0) {
-            let n4 = j3 + 0.76 + 0.14, r4 = t4 + i3 + 0.84 - 0.06 + 0.5, a4 = Math.floor(k2 - (r4 - ee2) * re2 / n4), o4 = Math.min(b4 + 3, te3 + 1);
-            if (a4 < o4 && a4 < 270) {
-              let t5 = p2.walls[1], r5 = J / Math.max(1, o4 - a4), i4 = Math.min(0.9, Math.min(1, n4 / F2) ** 1.4 * ie2), s4 = 1 - i4, c4 = N2.ambient * 0.92, l6 = 0;
-              for (let u6 = Math.max(0, a4); u6 < o4; u6++) {
-                let o5 = l6 & 63;
-                l6 += r5;
-                let d3 = t5[o5 * J + _3], f5 = u6 <= a4 + 2 ? 0.55 : 0.82, p3 = (d3 & 255) * f5 * c4 * s4 + N2.fogR * i4 | 0, m5 = (d3 >> 8 & 255) * f5 * c4 * s4 + N2.fogG * i4 | 0, v5 = (d3 >> 16 & 255) * f5 * c4 * s4 + N2.fogB * i4 | 0;
-                h2[u6 * 480 + e3] = qi(Math.min(255, p3), Math.min(255, m5), Math.min(255, v5)), g2[u6 * 480 + e3] = n4;
+          if (isExtLegacy && te3 > 0) {
+            let r3 = 0.1, l5 = j3 - 0.18, u5 = Math.floor(k2 - (t4 + i3 - r3 - ee2) * re2 / l5), v4 = Math.min(u5 + 4, f4, s3 - 1, 269);
+            if (u5 >= 0 && v4 >= u5) {
+              let t5 = Math.min(0.9, Math.min(1, l5 / F2) ** 1.4 * ie2), n4 = 1 - t5, r4 = N2.ambient * 0.8;
+              for (let i5 = u5; i5 <= v4; i5++) {
+                let a4 = i5 === u5, o4 = (a4 ? 104 : 74) * r4 * n4 + N2.fogR * t5, s4 = (a4 ? 76 : 52) * r4 * n4 + N2.fogG * t5, c4 = (a4 ? 46 : 28) * r4 * n4 + N2.fogB * t5;
+                h2[i5 * 480 + e3] = qi(Math.min(255, o4), Math.min(255, s4), Math.min(255, c4)), g2[i5 * 480 + e3] = l5;
               }
-              te3 = Math.min(te3, Math.max(0, a4 - 1));
+            }
+            let rfTint = bIdx % 4 === 1 ? [1.06, 0.85, 0.78] : bIdx % 4 === 2 ? [0.74, 0.85, 0.84] : bIdx % 4 === 3 ? [0.7, 0.7, 0.78] : [1, 1, 1];
+            let y5 = Math.min(te3, u5 + 1);
+            for (let o4 = 0; o4 <= 13; o4++) {
+              let s4 = o4 / 13, c4 = l5 + s4 * 0.94, u6 = t4 + i3 - r3 + s4 * 0.94, f5 = Math.floor(k2 - (u6 - ee2) * re2 / c4), m5 = Math.max(0, f5);
+              if (m5 < y5) {
+                let t5 = S2 + n3 * c4, r4 = C2 + a3 * c4, i4 = t5 * J & 63, l6 = r4 * J & 63, u7 = o4 >= 12, _4 = d2 === `snow` ? p2.snowRoof : p2.roofTile, v5 = u7 ? d2 === `snow` ? qi(236, 240, 248) : qi(176, 146, 116) : _4[l6 * J + i4], x4 = Math.min(0.9, Math.min(1, c4 / F2) ** 1.4 * ie2), w4 = 1 - x4, T4 = N2.ambient * (o4 === 0 ? 0.68 : 0.92 - s4 * 0.1), rt0 = d2 === `snow` || u7 ? 1 : rfTint[0], rt1 = d2 === `snow` || u7 ? 1 : rfTint[1], rt2 = d2 === `snow` || u7 ? 1 : rfTint[2], E3 = (v5 & 255) * T4 * rt0 * w4 + N2.fogR * x4 | 0, D4 = (v5 >> 8 & 255) * T4 * rt1 * w4 + N2.fogG * x4 | 0, O4 = (v5 >> 16 & 255) * T4 * rt2 * w4 + N2.fogB * x4 | 0, k3 = qi(Math.min(255, E3), Math.min(255, D4), Math.min(255, O4));
+                for (let t6 = m5; t6 < y5; t6++) h2[t6 * 480 + e3] = k3, g2[t6 * 480 + e3] = c4;
+                y5 = m5;
+              }
             }
           }
         }
       }
       if (INR && !i2.diving) {
-        let cz = (bi(r2, Math.floor(S2), Math.floor(C2)) || 0.62) + 1.12, dz = cz - ee2;
+        let pCeilH = playerCastleZone && playerCastleZone.ceilingKind && playerCastleZone.ceilingKind !== `none` ? (playerCastleZone.ceilHeight || 2.18) : 1.34;
+        let cz = (bi(r2, Math.floor(S2), Math.floor(C2)) || 0.62) + pCeilH, dz = cz - ee2;
         if (dz > 0.05) {
           let cLim = Math.min(k2 - 1, te3);
           for (let r3 = 0; r3 <= cLim; r3++) {
@@ -11861,8 +14392,1045 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
             if (dC <= 0.14 || dC >= F2 || dC >= g2[r3 * 480 + e3]) continue;
             let cx = S2 + n3 * dC, cy = C2 + a3 * dC;
             if (!window.__inR(INR, cx, cy)) continue;
-            let tx = Math.floor(cx * J) & 63, ty = Math.floor(cy * J) & 63, col = p2.woodFloor[ty * J + tx], beam = (ty % 16 < 3 ? 0.58 : 0.72) * Math.max(0.45, N2.ambient * 0.9), fg = Math.min(0.85, Math.min(1, dC / F2) ** 1.35 * ie2), fgI = 1 - fg;
+            let czCell = findCastleZone(cx, cy);
+            if (czCell && czCell.ceilingKind === `none`) continue;
+            let ck = czCell?.ceilingKind || `wood`;
+            let tx = Math.floor(cx * J) & 63, ty = Math.floor(cy * J) & 63;
+            let col = ck === `enchanted` ? p2.castleAssets.enchantedCeiling[ty * J + tx] : ck === `ashlar` ? p2.castleAssets.stoneAshlar[ty * J + tx] : p2.woodFloor[ty * J + tx];
+            let beam = ck === `enchanted` ? 1.08 : (ty % 16 < 3 ? 0.58 : 0.72) * Math.max(0.45, N2.ambient * 0.9);
+            let fg = Math.min(0.85, Math.min(1, dC / F2) ** 1.35 * ie2), fgI = 1 - fg;
             h2[r3 * 480 + e3] = qi(Math.min(255, (col & 255) * beam * fgI + N2.fogR * fg | 0), Math.min(255, (col >> 8 & 255) * beam * fgI + N2.fogG * fg | 0), Math.min(255, (col >> 16 & 255) * beam * fgI + N2.fogB * fg | 0)), g2[r3 * 480 + e3] = dC;
+          }
+        }
+      }
+      // Project 3D pitched roof planes (using each model's own sheet roof textures) + unified 3D chimney/spire
+      for (let hi3 = 0; hi3 < nearHouses.length; hi3++) {
+        let nh = nearHouses[hi3], hm = nh.hm, ez = nh.ez, rz = nh.rz, tw = hm.texW, th = hm.texH;
+        for (let si = 0; si < nh.slopes.length; si++) {
+          let sl = nh.slopes[si];
+          let txA = n3 === 0 ? (S2 >= sl.rx0 && S2 <= sl.rx1 ? -1e9 : 1e9) : (sl.rx0 - S2) / n3;
+          let txB = n3 === 0 ? txA : (sl.rx1 - S2) / n3;
+          let tyA = a3 === 0 ? (C2 >= sl.ry0 && C2 <= sl.ry1 ? -1e9 : 1e9) : (sl.ry0 - C2) / a3;
+          let tyB = a3 === 0 ? tyA : (sl.ry1 - C2) / a3;
+          let tEnter = Math.max(0.14, Math.min(txA, txB), Math.min(tyA, tyB));
+          let tExit = Math.min(F2, Math.max(txA, txB), Math.max(tyA, tyB));
+          if (tEnter >= tExit) continue;
+          let sRate = (rz - ez) / sl.halfSpan;
+          let camOff = ((sl.axis === `y` ? C2 : S2) - sl.ridgeCoord) * sl.eaveSign;
+          let dirOff = (sl.axis === `y` ? a3 : n3) * sl.eaveSign;
+          let Z0 = rz - camOff * sRate, dZ = -dirOff * sRate;
+          let zA = Z0 + dZ * tEnter, zB = Z0 + dZ * tExit;
+          let rA = Math.floor(k2 - (zA - ee2) * re2 / tEnter), rB = Math.floor(k2 - (zB - ee2) * re2 / tExit);
+          let rMin = Math.max(0, Math.min(rA, rB) - 1), rMax = Math.min(269, Math.max(rA, rB) + 1);
+          if (rMax < rMin) continue;
+          let colBuf = (hm.roofViews || hm.views)[sl.viewIdx];
+          for (let r3 = rMin; r3 <= rMax; r3++) {
+            let mSlope = (k2 - r3) / re2, denom = mSlope - dZ;
+            if (Math.abs(denom) < 1e-5) continue;
+            let t = (Z0 - ee2) / denom;
+            if (t < tEnter - 0.003 || t > tExit + 0.003 || t >= g2[r3 * 480 + e3]) continue;
+            let hx = S2 + n3 * t, hy = C2 + a3 * t;
+            let distRidge = ((sl.axis === `y` ? hy : hx) - sl.ridgeCoord) * sl.eaveSign;
+            let vFrac = Math.max(0, Math.min(hm.eaveFrac, (distRidge / sl.halfSpan) * hm.eaveFrac));
+            let uCoord = Math.max(0.005, Math.min(0.995, ((sl.axis === `y` ? hx : hy) - sl.texStart) / sl.texSpan));
+            if (sl.uFlip) uCoord = 1 - uCoord;
+            let txPx = Math.min(tw - 1, Math.max(0, Math.floor(uCoord * tw)));
+            let tyPx = Math.min(th - 1, Math.max(0, Math.floor(vFrac * th)));
+            let px = colBuf[tyPx * tw + txPx];
+            if ((px >>> 24) < 128) continue;
+            let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+            let shade = Math.max(0.35, N2.ambient * (1.05 - t / F2 * 0.42)) * sl.shadeMul;
+            let glow = P2 && ((pr > 185 && pg > 125 && pb < 120) || (pg > 175 && pb > 175 && pr < 120)) ? 1.18 : shade;
+            let fog = Math.min(0.9, Math.min(1, t / F2) ** 1.4 * ie2), invFog = 1 - fog;
+            h2[r3 * 480 + e3] = qi(Math.min(255, pr * glow * invFog + N2.fogR * fog | 0), Math.min(255, pg * glow * invFog + N2.fogG * fog | 0), Math.min(255, pb * glow * invFog + N2.fogB * fog | 0));
+            g2[r3 * 480 + e3] = t;
+          }
+        }
+        if (nh.dormers && nh.dormers.length) {
+          for (let di = 0; di < nh.dormers.length; di++) {
+            let dm = nh.dormers[di], sl = dm.sl;
+            let txA = n3 === 0 ? (S2 >= dm.wx0 && S2 <= dm.wx1 ? -1e9 : 1e9) : (dm.wx0 - S2) / n3;
+            let txB = n3 === 0 ? txA : (dm.wx1 - S2) / n3;
+            let tyA = a3 === 0 ? (C2 >= dm.wy0 && C2 <= dm.wy1 ? -1e9 : 1e9) : (dm.wy0 - C2) / a3;
+            let tyB = a3 === 0 ? tyA : (dm.wy1 - C2) / a3;
+            let tMinX = Math.min(txA, txB), tMaxX = Math.max(txA, txB);
+            let tMinY = Math.min(tyA, tyB), tMaxY = Math.max(tyA, tyB);
+            let tD0 = Math.max(0.14, tMinX, tMinY), tD1 = Math.min(F2, tMaxX, tMaxY);
+            if (tD0 >= tD1) continue;
+            let hitY = tMinY >= tMinX;
+            let isFront = sl.axis === `y`
+              ? (hitY && (sl.eaveSign > 0 ? a3 < 0 : a3 > 0))
+              : (!hitY && (sl.eaveSign > 0 ? n3 < 0 : n3 > 0));
+            let isSide = sl.axis === `y` ? !hitY : hitY;
+            let hx = S2 + n3 * tD0, hy = C2 + a3 * tD0;
+            if (isFront) {
+              let uD = ((sl.axis === `y` ? hx : hy) - dm.wU0) / Math.max(0.01, dm.wU1 - dm.wU0);
+              if (sl.uFlip) uD = 1 - uD;
+              uD = Math.max(0, Math.min(0.999, uD));
+              let dSz = dm.ds.size, dTex = dm.ds.tex, txD = Math.min(dSz - 1, Math.max(0, Math.floor(uD * dSz)));
+              let rTop = Math.floor(k2 - (dm.dzTop - ee2) * re2 / tD0), rBot = Math.floor(k2 - (dm.dzBot - ee2) * re2 / tD0);
+              let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), spanD = Math.max(1, rBot - rTop);
+              if (uEn >= uSt) {
+                let shade = Math.max(0.35, N2.ambient * (1.05 - tD0 / F2 * 0.42)) * sl.shadeMul;
+                let fog = Math.min(0.9, Math.min(1, tD0 / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                for (let r3 = uSt; r3 <= uEn; r3++) {
+                  if (tD0 >= g2[r3 * 480 + e3]) continue;
+                  let vD = (r3 - rTop) / spanD;
+                  let tyD = Math.min(dSz - 1, Math.max(0, Math.floor(vD * dSz)));
+                  let px = dTex[tyD * dSz + txD];
+                  if ((px >>> 24) < 128) continue;
+                  let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+                  let glow = P2 && ((pr > 185 && pg > 125 && pb < 120) || (pg > 175 && pb > 175 && pr < 120)) ? 1.18 : shade;
+                  h2[r3 * 480 + e3] = qi(Math.min(255, pr * glow * invFog + N2.fogR * fog | 0), Math.min(255, pg * glow * invFog + N2.fogG * fog | 0), Math.min(255, pb * glow * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = tD0;
+                }
+              }
+            } else if (isSide) {
+              let distR = ((sl.axis === `y` ? hy : hx) - sl.ridgeCoord) * sl.eaveSign;
+              let zRoof = rz - (rz - ez) * (distR / sl.halfSpan);
+              let zLow = Math.max(dm.dzBot, zRoof - 0.03);
+              if (dm.dzEave > zLow) {
+                let rTop = Math.floor(k2 - (dm.dzEave - ee2) * re2 / tD0), rBot = Math.floor(k2 - (zLow - ee2) * re2 / tD0);
+                let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot);
+                if (uEn >= uSt) {
+                  let shade = Math.max(0.35, N2.ambient * (1.05 - tD0 / F2 * 0.42)) * 0.84;
+                  let fog = Math.min(0.9, Math.min(1, tD0 / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                  let grain = (Math.floor((hx + hy) * 14) & 3) === 0 ? 0.78 : 1.0;
+                  let pr = 112 * grain * shade * invFog + N2.fogR * fog | 0;
+                  let pg = 86 * grain * shade * invFog + N2.fogG * fog | 0;
+                  let pb = 62 * grain * shade * invFog + N2.fogB * fog | 0;
+                  let col = qi(Math.min(255, pr), Math.min(255, pg), Math.min(255, pb));
+                  for (let r3 = uSt; r3 <= uEn; r3++) {
+                    if (tD0 >= g2[r3 * 480 + e3]) continue;
+                    h2[r3 * 480 + e3] = col;
+                    g2[r3 * 480 + e3] = tD0;
+                  }
+                }
+              }
+            }
+            let crossAxis = sl.axis === `y` ? `x` : `y`;
+            let uMid = (dm.wU0 + dm.wU1) * 0.5, uHalf = Math.max(0.05, (dm.wU1 - dm.wU0) * 0.5);
+            let rTex = hm.roofTex;
+            for (let eSign of [-1, 1]) {
+              let sRate = (dm.dzTop - dm.dzEave) / uHalf;
+              let camOff = ((crossAxis === `y` ? C2 : S2) - uMid) * eSign;
+              let dirOff = (crossAxis === `y` ? a3 : n3) * eSign;
+              let Z0 = dm.dzTop - camOff * sRate, dZ = -dirOff * sRate;
+              let rA = Math.floor(k2 - (Z0 + dZ * tD0 - ee2) * re2 / tD0), rB = Math.floor(k2 - (Z0 + dZ * tD1 - ee2) * re2 / tD1);
+              let rMin = Math.max(0, Math.min(rA, rB) - 1), rMax = Math.min(269, Math.max(rA, rB) + 1);
+              for (let r3 = rMin; r3 <= rMax; r3++) {
+                let mSl = (k2 - r3) / re2, denom = mSl - dZ;
+                if (Math.abs(denom) < 1e-5) continue;
+                let t = (Z0 - ee2) / denom;
+                if (t < tD0 - 0.002 || t > tD1 + 0.002 || t >= g2[r3 * 480 + e3]) continue;
+                let rx2 = S2 + n3 * t, ry2 = C2 + a3 * t;
+                let dDR = (((crossAxis === `y` ? ry2 : rx2) - uMid) * eSign) / uHalf;
+                if (dDR < 0 || dDR > 1.04) continue;
+                let distMainR = ((sl.axis === `y` ? ry2 : rx2) - sl.ridgeCoord) * sl.eaveSign;
+                let zMain = rz - (rz - ez) * (distMainR / sl.halfSpan);
+                let zDorm = dm.dzTop - (dm.dzTop - dm.dzEave) * dDR;
+                if (zDorm < zMain - 0.02) continue;
+                let uRoof = (((sl.axis === `y` ? ry2 : rx2) - (sl.axis === `y` ? dm.wy0 : dm.wx0)) / Math.max(0.05, sl.axis === `y` ? dm.wy1 - dm.wy0 : dm.wx1 - dm.wx0));
+                let px = rTex[(Math.floor(dDR * 31) & 31) * 32 + (Math.floor(uRoof * 31) & 31)];
+                let shade = Math.max(0.35, N2.ambient * (1.05 - t / F2 * 0.42)) * (eSign < 0 ? 1.02 : 0.86);
+                let fog = Math.min(0.9, Math.min(1, t / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = t;
+              }
+            }
+          }
+        }
+        let ch = nh.chim;
+        if (ch) {
+          let txA = n3 === 0 ? (S2 >= ch.cx0 && S2 <= ch.cx1 ? -1e9 : 1e9) : (ch.cx0 - S2) / n3;
+          let txB = n3 === 0 ? txA : (ch.cx1 - S2) / n3;
+          let tyA = a3 === 0 ? (C2 >= ch.cy0 && C2 <= ch.cy1 ? -1e9 : 1e9) : (ch.cy0 - C2) / a3;
+          let tyB = a3 === 0 ? tyA : (ch.cy1 - C2) / a3;
+          let tMinX = Math.min(txA, txB), tMaxX = Math.max(txA, txB);
+          let tMinY = Math.min(tyA, tyB), tMaxY = Math.max(tyA, tyB);
+          let tC0 = Math.max(0.14, tMinX, tMinY), tC1 = Math.min(F2, tMaxX, tMaxY);
+          if (tC0 < tC1) {
+            let hitX = tMinX >= tMinY;
+            let hx = S2 + n3 * tC0, hy = C2 + a3 * tC0;
+            let uCh = hitX ? (hy - ch.cy0) / Math.max(0.01, ch.cy1 - ch.cy0) : (hx - ch.cx0) / Math.max(0.01, ch.cx1 - ch.cx0);
+            uCh = Math.max(0, Math.min(0.999, uCh));
+            let cTex = hm.chimneyTex;
+            let rBoxTop = Math.floor(k2 - (ch.cupolaTopZ - ee2) * re2 / tC0);
+            let rBoxBot = Math.floor(k2 - (ch.cz0 - ee2) * re2 / tC0);
+            let uSt = Math.max(0, rBoxTop), uEn = Math.min(269, rBoxBot);
+            if (uEn >= uSt) {
+              let shade = Math.max(0.35, N2.ambient * (1.05 - tC0 / F2 * 0.42)) * (hitX ? 0.86 : 1.0);
+              let fog = Math.min(0.9, Math.min(1, tC0 / F2) ** 1.4 * ie2), invFog = 1 - fog;
+              let spanC = Math.max(1, rBoxBot - rBoxTop), txC = Math.floor(uCh * 32) & 31;
+              for (let r3 = uSt; r3 <= uEn; r3++) {
+                if (tC0 >= g2[r3 * 480 + e3]) continue;
+                let vC = (r3 - rBoxTop) / spanC;
+                let tyC = Math.floor(vC * 32) & 31;
+                let pr, pg, pb;
+                if (ch.kind === `spire` && Math.abs(uCh - 0.5) < 0.25 && vC > 0.20 && vC < 0.84) {
+                  let inBell = Math.abs(uCh - 0.5) < 0.14 && vC > 0.36 && vC < 0.72;
+                  if (inBell) { pr = 178; pg = 138; pb = 62; }
+                  else { pr = 34; pg = 30; pb = 34; }
+                } else {
+                  let px = cTex[tyC * 32 + txC];
+                  pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                  if (vC < 0.12) { pr = Math.min(255, pr * 1.15 | 0); pg = Math.min(255, pg * 1.12 | 0); pb = Math.min(255, pb * 1.1 | 0); }
+                }
+                h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = tC0;
+              }
+            }
+            if (ch.kind === `chimney`) {
+              let rCapA = Math.floor(k2 - (ch.cz1 - ee2) * re2 / tC0), rCapB = Math.floor(k2 - (ch.cz1 - ee2) * re2 / tC1);
+              let rCMin = Math.max(0, Math.min(rCapA, rCapB) - 1), rCMax = Math.min(269, Math.max(rCapA, rCapB) + 1);
+              for (let r3 = rCMin; r3 <= rCMax; r3++) {
+                let mCap = (k2 - r3) / re2;
+                if (Math.abs(mCap) < 1e-5) continue;
+                let tCap = (ch.cz1 - ee2) / mCap;
+                if (tCap < tC0 - 0.002 || tCap > tC1 + 0.002 || tCap >= g2[r3 * 480 + e3]) continue;
+                let ux = (S2 + n3 * tCap - ch.cx0) / Math.max(0.01, ch.cx1 - ch.cx0);
+                let uy = (C2 + a3 * tCap - ch.cy0) / Math.max(0.01, ch.cy1 - ch.cy0);
+                let inFlue = ux > 0.25 && ux < 0.75 && uy > 0.25 && uy < 0.75;
+                let shade = Math.max(0.35, N2.ambient * (1.05 - tCap / F2 * 0.42));
+                let fog = Math.min(0.9, Math.min(1, tCap / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                let pr = inFlue ? 28 : 136, pg = inFlue ? 24 : 126, pb = inFlue ? 24 : 114;
+                h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = tCap;
+              }
+            }
+          }
+          if (ch.kind === `spire`) {
+            let spOv = 0.07;
+            let sx0 = ch.cx0 - spOv, sx1 = ch.cx1 + spOv, sy0 = ch.cy0 - spOv, sy1 = ch.cy1 + spOv;
+            let midX = (sx0 + sx1) * 0.5, midY = (sy0 + sy1) * 0.5;
+            let hW = Math.max(0.05, (sx1 - sx0) * 0.5), hD = Math.max(0.05, (sy1 - sy0) * 0.5);
+            let txA2 = n3 === 0 ? (S2 >= sx0 && S2 <= sx1 ? -1e9 : 1e9) : (sx0 - S2) / n3, txB2 = n3 === 0 ? txA2 : (sx1 - S2) / n3;
+            let tyA2 = a3 === 0 ? (C2 >= sy0 && C2 <= sy1 ? -1e9 : 1e9) : (sy0 - C2) / a3, tyB2 = a3 === 0 ? tyA2 : (sy1 - C2) / a3;
+            let tS0 = Math.max(0.14, Math.min(txA2, txB2), Math.min(tyA2, tyB2));
+            let tS1 = Math.min(F2, Math.max(txA2, txB2), Math.max(tyA2, tyB2));
+            if (tS0 < tS1) {
+              let spBot = ch.cupolaTopZ, spTop = ch.cz1, spH = spTop - spBot;
+              let rTex = hm.roofTex;
+              let spireFaces = [
+                { axis: `y`, sign: -1, half: hD, oHalf: hW, shade: 1.04 },
+                { axis: `y`, sign: 1, half: hD, oHalf: hW, shade: 0.86 },
+                { axis: `x`, sign: -1, half: hW, oHalf: hD, shade: 0.96 },
+                { axis: `x`, sign: 1, half: hW, oHalf: hD, shade: 0.82 }
+              ];
+              for (let fi = 0; fi < 4; fi++) {
+                let sf = spireFaces[fi];
+                let sRate = spH / sf.half;
+                let Z0 = spTop - ((sf.axis === `y` ? C2 - midY : S2 - midX) * sf.sign) * sRate;
+                let dZ = -((sf.axis === `y` ? a3 : n3) * sf.sign) * sRate;
+                let rA = Math.floor(k2 - (Z0 + dZ * tS0 - ee2) * re2 / tS0);
+                let rB = Math.floor(k2 - (Z0 + dZ * tS1 - ee2) * re2 / tS1);
+                let rMin = Math.max(0, Math.min(rA, rB) - 1), rMax = Math.min(269, Math.max(rA, rB) + 1);
+                for (let r3 = rMin; r3 <= rMax; r3++) {
+                  let mSp = (k2 - r3) / re2, denom = mSp - dZ;
+                  if (Math.abs(denom) < 1e-5) continue;
+                  let t = (Z0 - ee2) / denom;
+                  if (t < tS0 - 0.002 || t > tS1 + 0.002 || t >= g2[r3 * 480 + e3]) continue;
+                  let hx = S2 + n3 * t, hy = C2 + a3 * t;
+                  let dPri = ((sf.axis === `y` ? hy - midY : hx - midX) * sf.sign) / sf.half;
+                  if (dPri < 0 || dPri > 1) continue;
+                  let dSec = Math.abs(sf.axis === `y` ? hx - midX : hy - midY) / sf.oHalf;
+                  if (dSec > dPri + 0.04) continue;
+                  let px = rTex[(Math.floor(dPri * 31) & 31) * 32 + (Math.floor((dSec / Math.max(0.05, dPri)) * 31) & 31)];
+                  let shade = Math.max(0.35, N2.ambient * (1.05 - t / F2 * 0.42)) * sf.shade;
+                  let fog = Math.min(0.9, Math.min(1, t / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                  h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = t;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (nearCurtains.length || nearTowers.length || nearGates.length) {
+        let invDx = n3 === 0 ? 1e30 : 1 / n3, invDy = a3 === 0 ? 1e30 : 1 / a3;
+        let rbT0 = 0, rbT1 = 0, rbHitX = false;
+        let hitAABB = (bx0, by0, bx1, by1) => {
+          let tx1 = n3 === 0 ? (S2 >= bx0 && S2 <= bx1 ? -1e9 : 1e9) : (bx0 - S2) * invDx;
+          let tx2 = n3 === 0 ? tx1 : (bx1 - S2) * invDx;
+          let ty1 = a3 === 0 ? (C2 >= by0 && C2 <= by1 ? -1e9 : 1e9) : (by0 - C2) * invDy;
+          let ty2 = a3 === 0 ? ty1 : (by1 - C2) * invDy;
+          let tMinX = tx1 < tx2 ? tx1 : tx2, tMaxX = tx1 > tx2 ? tx1 : tx2;
+          let tMinY = ty1 < ty2 ? ty1 : ty2, tMaxY = ty1 > ty2 ? ty1 : ty2;
+          let t0 = tMinX > tMinY ? tMinX : tMinY, t1 = tMaxX < tMaxY ? tMaxX : tMaxY;
+          rbHitX = tMinX >= tMinY;
+          rbT0 = t0 < 0.14 ? 0.14 : t0;
+          rbT1 = t1 > F2 ? F2 : t1;
+          return rbT0 < rbT1;
+        };
+        let drawTopCap = (zCap, tA, tB, tex, shadeMul) => {
+          if (ee2 <= zCap + 0.01 || tB <= tA) return;
+          let rA = Math.floor(k2 - (zCap - ee2) * re2 / tA), rB = Math.floor(k2 - (zCap - ee2) * re2 / tB);
+          let rMin = Math.max(0, Math.min(rA, rB)), rMax = Math.min(269, Math.max(rA, rB));
+          for (let r3 = rMin; r3 <= rMax; r3++) {
+            if (r3 <= k2) continue;
+            let tH = (ee2 - zCap) * re2 / Math.max(0.5, r3 - k2);
+            if (tH < tA - 0.005 || tH > tB + 0.005 || tH >= g2[r3 * 480 + e3]) continue;
+            let tx = Math.floor((S2 + n3 * tH) * 64) & 63, ty = Math.floor((C2 + a3 * tH) * 64) & 63;
+            let px = tex[ty * 64 + tx];
+            let shade = Math.max(0.32, N2.ambient * (1.04 - tH / F2 * 0.42)) * shadeMul;
+            let fog = Math.min(0.9, Math.min(1, tH / F2) ** 1.4 * ie2), invFog = 1 - fog;
+            h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+            g2[r3 * 480 + e3] = tH;
+          }
+        };
+        let drawVertBox = (t, zLow, zHigh, hitX, txPx, tex, vScale = 1, shadeBoost = 1) => {
+          if (t <= 0.14 || t >= F2) return;
+          let rTop = Math.floor(k2 - (zHigh - ee2) * re2 / t), rBot = Math.floor(k2 - (zLow - ee2) * re2 / t);
+          let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), span = Math.max(1, rBot - rTop);
+          if (uEn < uSt) return;
+          let fMul = hitX ? 0.89 : (a3 > 0 ? 1.0 : 0.84);
+          let shade = Math.max(0.32, N2.ambient * (1.05 - t / F2 * 0.42)) * fMul * shadeBoost;
+          let fog = Math.min(0.9, Math.min(1, t / F2) ** 1.4 * ie2), invFog = 1 - fog;
+          for (let r3 = uSt; r3 <= uEn; r3++) {
+            if (t >= g2[r3 * 480 + e3]) continue;
+            let vF = Math.max(0, Math.min(0.999, ((r3 - rTop) / span) * vScale));
+            let tyPx = Math.floor(vF * 64) & 63;
+            let px = tex[tyPx * 64 + txPx];
+            h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+            g2[r3 * 480 + e3] = t;
+          }
+        };
+        for (let ci = 0; ci < nearCurtains.length; ci++) {
+          let cs = nearCurtains[ci], kw = cs.kw;
+          if (hitAABB(cs.x0, cs.y0, cs.x1, cs.y1)) {
+            let t0 = rbT0, t1 = rbT1, hX = rbHitX;
+            if (t0 > 0.14) {
+              let uW = hX ? C2 + a3 * t0 : S2 + n3 * t0;
+              drawVertBox(t0, cs.zBot, cs.zWalk, hX, Math.floor(uW * 64) & 63, kw.wall, 1, 1);
+            }
+            drawTopCap(cs.zWalk, t0, t1, kw.top, 0.94);
+          }
+          if (hitAABB(cs.kx0, cs.ky0, cs.kx1, cs.ky1)) {
+            let t0 = rbT0, t1 = rbT1, hX = rbHitX;
+            if (t0 > 0.14) {
+              let uW = hX ? C2 + a3 * t0 : S2 + n3 * t0;
+              drawVertBox(t0, cs.zWalk, cs.zKerb, hX, Math.floor(uW * 64) & 63, kw.merlon, 0.35, 0.92);
+            }
+            drawTopCap(cs.zKerb, t0, t1, kw.top, 1.0);
+          }
+          if (hitAABB(cs.mx0, cs.my0, cs.mx1, cs.my1)) {
+            let tM0 = rbT0, tM1 = rbT1, hXM0 = rbHitX;
+            let uCam = cs.axis === `x` ? S2 : C2, uDir = cs.axis === `x` ? n3 : a3;
+            let rel0 = Math.max(0, Math.min(cs.u1 - cs.u0 - 1e-5, (uCam + uDir * tM0) - cs.u0));
+            let cell = Math.floor(rel0 / cs.per), ph = rel0 - cell * cs.per;
+            let tHit = -1, tTopEnd = -1, hSide = false, uLocal = 0;
+            if (ph < cs.mW) {
+              tHit = tM0;
+              hSide = hXM0;
+              let tEndU = uDir > 1e-6 ? (cs.u0 + cell * cs.per + cs.mW - uCam) / uDir : uDir < -1e-6 ? (cs.u0 + cell * cs.per - uCam) / uDir : 1e9;
+              tTopEnd = Math.min(tM1, tEndU);
+              uLocal = ph / cs.mW;
+            } else if (Math.abs(uDir) > 1e-6) {
+              let uNext = uDir > 0 ? cs.u0 + (cell + 1) * cs.per : cs.u0 + cell * cs.per + cs.mW;
+              let uEndN = uDir > 0 ? uNext + cs.mW : cs.u0 + cell * cs.per;
+              if (uNext >= cs.u0 + 0.001 && uNext <= cs.u1 - 0.001) {
+                let tCand = (uNext - uCam) / uDir;
+                if (tCand > tM0 && tCand < tM1) {
+                  tHit = tCand;
+                  hSide = cs.axis === `x`;
+                  tTopEnd = Math.min(tM1, (uEndN - uCam) / uDir);
+                  uLocal = hSide ? (C2 + a3 * tHit - cs.my0) / 0.28 : (S2 + n3 * tHit - cs.mx0) / 0.28;
+                }
+              }
+            }
+            if (tHit > 0) {
+              if (tHit > 0.14) {
+                let txM = Math.min(63, Math.max(0, Math.floor(uLocal * 64)));
+                drawVertBox(tHit, cs.zWalk, cs.zMerlon, hSide, txM, kw.merlon, 1, 1.04);
+              }
+              if (tTopEnd > tHit) drawTopCap(cs.zMerlon, tHit, tTopEnd, kw.top, 1.05);
+            }
+          }
+        }
+        for (let ti = 0; ti < nearTowers.length; ti++) {
+          let tw = nearTowers[ti], kw = tw.kw;
+          if (hitAABB(tw.x0, tw.y0, tw.x1, tw.y1)) {
+            let t0 = rbT0, t1 = rbT1, hX = rbHitX;
+            if (t0 > 0.14 && t0 < F2) {
+              let uT = Math.max(0, Math.min(0.999, hX ? (C2 + a3 * t0 - tw.y0) / tw.w : (S2 + n3 * t0 - tw.x0) / tw.w));
+              let txT = Math.floor(uT * 64) & 63;
+              let rTop = Math.floor(k2 - (tw.zTop - ee2) * re2 / t0), rBot = Math.floor(k2 - (tw.zBot - ee2) * re2 / t0);
+              let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), span = Math.max(1, rBot - rTop);
+              if (uEn >= uSt) {
+                let fMul = hX ? 0.90 : (a3 > 0 ? 1.0 : 0.84);
+                let shade = Math.max(0.32, N2.ambient * (1.05 - t0 / F2 * 0.42)) * fMul;
+                let fog = Math.min(0.9, Math.min(1, t0 / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                let showBanner = tw.hasBanner && ((tw.bannerAxis === `y` && !hX) || (tw.bannerAxis === `x` && hX));
+                let slitY0 = showBanner ? 0.10 : 0.22, slitY1 = showBanner ? 0.24 : 0.44;
+                for (let r3 = uSt; r3 <= uEn; r3++) {
+                  if (t0 >= g2[r3 * 480 + e3]) continue;
+                  let vT = (r3 - rTop) / span;
+                  let pr, pg, pb;
+                  if (Math.abs(uT - 0.5) < 0.045 && vT > slitY0 && vT < slitY1) {
+                    if (Math.abs(uT - 0.5) < 0.025 || Math.abs(vT - (slitY0 + 0.04)) < 0.015) {
+                      pr = 16; pg = 15; pb = 18;
+                    } else if (uT < 0.47) {
+                      pr = kw.trim[0]; pg = kw.trim[1]; pb = kw.trim[2];
+                    } else {
+                      let px = kw.tower[(Math.floor(vT * 64) & 63) * 64 + txT];
+                      pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                    }
+                  } else if (showBanner && uT > 0.28 && uT < 0.72 && vT >= 0.28 && vT <= 0.72) {
+                    if (vT < 0.30) {
+                      pr = 44; pg = 42; pb = 48;
+                    } else {
+                      let dCenter = Math.abs(uT - 0.5);
+                      let vBot = 0.72 - (1 - Math.min(1, dCenter / 0.19)) * 0.07;
+                      if (dCenter <= 0.19 && vT <= vBot) {
+                        let isBorder = dCenter > 0.165 || vT < 0.325 || vBot - vT < 0.020;
+                        let isCrest = dCenter * 3.1 + Math.abs(vT - 0.47) * 2.5 < 0.16;
+                        if (isBorder || isCrest) {
+                          pr = kw.bannerTrim[0]; pg = kw.bannerTrim[1]; pb = kw.bannerTrim[2];
+                        } else {
+                          let fold = 0.90 + 0.10 * Math.sin(uT * 52);
+                          pr = kw.bannerMain[0] * fold; pg = kw.bannerMain[1] * fold; pb = kw.bannerMain[2] * fold;
+                        }
+                      } else {
+                        let px = kw.tower[(Math.floor(vT * 64) & 63) * 64 + txT];
+                        pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                      }
+                    }
+                  } else {
+                    let px = kw.tower[(Math.floor(vT * 64) & 63) * 64 + txT];
+                    pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                  }
+                  h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = t0;
+                }
+              }
+            }
+            drawTopCap(tw.zTop, t0, t1, kw.top, 0.96);
+          }
+          for (let mi = 0; mi < 4; mi++) {
+            let cm = tw.cMerlons[mi];
+            if (hitAABB(cm[0], cm[1], cm[2], cm[3])) {
+              let t0 = rbT0, t1 = rbT1, hX = rbHitX;
+              if (t0 > 0.14) {
+                let uL = hX ? (C2 + a3 * t0 - cm[1]) / 0.42 : (S2 + n3 * t0 - cm[0]) / 0.42;
+                let txM = Math.min(63, Math.max(0, Math.floor(uL * 64)));
+                drawVertBox(t0, tw.zTop, tw.zMerlon, hX, txM, kw.merlon, 1, 1.05);
+              }
+              drawTopCap(tw.zMerlon, t0, t1, kw.top, 1.06);
+            }
+          }
+        }
+        for (let gi = 0; gi < nearGates.length; gi++) {
+          let gd = nearGates[gi], kw = gd.kw;
+          if (hitAABB(gd.x0, gd.y0, gd.x1, gd.y1)) {
+            let tG0 = rbT0, tG1 = rbT1, hXG0 = rbHitX;
+            let gCam = gd.axis === `x` ? S2 : C2, gDir = gd.axis === `x` ? n3 : a3;
+            let tAxisCam = gd.axis === `x` ? C2 : S2, tAxisDir = gd.axis === `x` ? a3 : n3;
+            if (tG0 > 0.14 && tG0 < F2) {
+              let cAt0 = gCam + gDir * tG0, uNorm = (cAt0 - gd.gMid) / gd.archHalf, absU = Math.abs(uNorm);
+              let zArch0 = absU < 1.0 ? gd.zSpring + gd.archRise * Math.sqrt(1 - uNorm * uNorm) : gd.zBot;
+              let rTop = Math.floor(k2 - (gd.zTop - ee2) * re2 / tG0), rBot = Math.floor(k2 - (zArch0 - ee2) * re2 / tG0);
+              let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), fullSpan = Math.max(1, Math.floor(k2 - (gd.zBot - ee2) * re2 / tG0) - rTop);
+              if (uEn >= uSt) {
+                let fMul = hXG0 ? 0.90 : (a3 > 0 ? 1.0 : 0.84);
+                let shade = Math.max(0.32, N2.ambient * (1.05 - tG0 / F2 * 0.42)) * fMul;
+                let fog = Math.min(0.9, Math.min(1, tG0 / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                let txA = Math.floor(cAt0 * 64) & 63;
+                for (let r3 = uSt; r3 <= uEn; r3++) {
+                  if (tG0 >= g2[r3 * 480 + e3]) continue;
+                  let zAtR = ee2 + ((k2 - r3) / re2) * tG0;
+                  let dzRing = zAtR - zArch0;
+                  let pr, pg, pb;
+                  if (absU < 1.0 && dzRing >= 0 && dzRing < 0.23) {
+                    let ang = Math.atan2(Math.max(0, zAtR - gd.zSpring), cAt0 - gd.gMid);
+                    let wSeg = (ang / Math.PI) * 9, wPh = Math.abs((wSeg % 1 + 1) % 1 - 0.5);
+                    if (wPh > 0.43 || dzRing > 0.205 || dzRing < 0.02) {
+                      pr = kw.mortar[0]; pg = kw.mortar[1]; pb = kw.mortar[2];
+                    } else {
+                      let bSh = absU < 0.14 ? 1.16 : 1.04 + ((Math.floor(wSeg) & 1) ? 0.06 : -0.05);
+                      pr = kw.trim[0] * bSh; pg = kw.trim[1] * bSh; pb = kw.trim[2] * bSh;
+                    }
+                  } else if (Math.abs(cAt0 - gd.gMid) < 0.25 && zAtR >= gd.bz + 2.16 && zAtR <= gd.bz + 2.48) {
+                    let relY = (gd.bz + 2.48 - zAtR) / 0.32;
+                    let halfW = 0.24 * (relY < 0.55 ? 1.0 : Math.max(0.18, 1 - (relY - 0.55) / 0.48));
+                    let dxC = Math.abs(cAt0 - gd.gMid);
+                    if (dxC < halfW) {
+                      if (dxC > halfW - 0.04 || relY < 0.12 || dxC * 2.3 + Math.abs(relY - 0.45) * 1.8 < 0.22) {
+                        pr = kw.bannerTrim[0]; pg = kw.bannerTrim[1]; pb = kw.bannerTrim[2];
+                      } else {
+                        pr = kw.bannerMain[0]; pg = kw.bannerMain[1]; pb = kw.bannerMain[2];
+                      }
+                    } else {
+                      let tyA = Math.floor(((r3 - rTop) / fullSpan) * 64) & 63;
+                      let px = kw.arch[tyA * 64 + txA];
+                      pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                    }
+                  } else {
+                    let tyA = Math.floor(((r3 - rTop) / fullSpan) * 64) & 63;
+                    let px = kw.arch[tyA * 64 + txA];
+                    pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                  }
+                  h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = tG0;
+                }
+              }
+            }
+            if (Math.abs(gDir) > 1e-6) {
+              for (let sJ = -1; sJ <= 1; sJ += 2) {
+                if (sJ * gDir <= 0) continue;
+                let tJ = (gd.gMid + sJ * gd.archHalf - gCam) / gDir;
+                if (tJ > Math.max(0.14, tG0) && tJ < tG1) {
+                  let uW = tAxisCam + tAxisDir * tJ;
+                  drawVertBox(tJ, gd.zBot, gd.zSpring, gd.axis === `x`, Math.floor(uW * 64) & 63, kw.arch, 1, 0.78);
+                }
+              }
+            }
+            let rS0 = Math.floor(k2 - (gd.zSpring - ee2) * re2 / tG0), rS1 = Math.floor(k2 - (gd.zSpring - ee2) * re2 / tG1);
+            let rP0 = Math.floor(k2 - (gd.zPeak - ee2) * re2 / tG0), rP1 = Math.floor(k2 - (gd.zPeak - ee2) * re2 / tG1);
+            let vMin = Math.max(0, Math.min(rP0, rP1) - 1), vMax = Math.min(269, Math.max(rS0, rS1) + 1);
+            let u0V = (gCam - gd.gMid) / gd.archHalf, duV = gDir / gd.archHalf;
+            for (let r3 = vMin; r3 <= vMax; r3++) {
+              let mSl = (k2 - r3) / re2;
+              let v0V = (ee2 - gd.zSpring) / gd.archRise, dvV = mSl / gd.archRise;
+              let A = duV * duV + dvV * dvV, B = u0V * duV + v0V * dvV, C = u0V * u0V + v0V * v0V - 1;
+              let disc = B * B - A * C;
+              if (disc < 0 || A < 1e-8) continue;
+              let tV = (-B + Math.sqrt(disc)) / A;
+              if (tV < Math.max(0.14, tG0) || tV > tG1 || tV >= g2[r3 * 480 + e3]) continue;
+              let vH = v0V + dvV * tV;
+              if (vH < -0.02) continue;
+              let uH = u0V + duV * tV;
+              let ang = Math.atan2(Math.max(0, vH), uH);
+              let dTun = tAxisCam + tAxisDir * tV;
+              let px = kw.arch[(Math.floor(dTun * 64) & 63) * 64 + (Math.floor(ang * 42) & 63)];
+              let shade = Math.max(0.28, N2.ambient * (1.02 - tV / F2 * 0.42)) * 0.72;
+              let fog = Math.min(0.9, Math.min(1, tV / F2) ** 1.4 * ie2), invFog = 1 - fog;
+              h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+              g2[r3 * 480 + e3] = tV;
+            }
+            if (Math.abs(tAxisDir) > 1e-6) {
+              let midT = gd.axis === `x` ? (gd.y0 + gd.y1) * 0.5 : (gd.x0 + gd.x1) * 0.5;
+              let tPort = (midT - tAxisCam) / tAxisDir;
+              if (tPort > Math.max(0.14, tG0) && tPort < tG1) {
+                let cPort = gCam + gDir * tPort, uPort = (cPort - gd.gMid) / gd.archHalf;
+                if (Math.abs(uPort) < 0.99) {
+                  let zArchP = gd.zSpring + gd.archRise * Math.sqrt(1 - uPort * uPort);
+                  let zPortBot = gd.bz + 1.50;
+                  if (zArchP > zPortBot) {
+                    let rPTop = Math.max(0, Math.floor(k2 - (zArchP - ee2) * re2 / tPort));
+                    let rPBot = Math.min(269, Math.floor(k2 - (zPortBot - ee2) * re2 / tPort));
+                    let barMod = Math.abs((((cPort - gd.gMid) % 0.20) + 0.20) % 0.20 - 0.10);
+                    let shade = Math.max(0.28, N2.ambient * (1.02 - tPort / F2 * 0.42)) * 0.85;
+                    let fog = Math.min(0.9, Math.min(1, tPort / F2) ** 1.4 * ie2), invFog = 1 - fog;
+                    for (let r3 = rPTop; r3 <= rPBot; r3++) {
+                      if (tPort >= g2[r3 * 480 + e3]) continue;
+                      let zR = ee2 + ((k2 - r3) / re2) * tPort;
+                      let isCross = Math.abs(zR - (gd.bz + 1.66)) < 0.025 || Math.abs(zR - (gd.bz + 1.88)) < 0.025;
+                      let spikeHalf = zR < gd.bz + 1.64 ? Math.max(0, 0.032 * (zR - zPortBot) / 0.14) : 0.024;
+                      if (!isCross && barMod > spikeHalf) continue;
+                      let iron = barMod < 0.01 ? 68 : 42;
+                      h2[r3 * 480 + e3] = qi(iron * shade * invFog + N2.fogR * fog | 0, iron * shade * invFog + N2.fogG * fog | 0, (iron + 6) * shade * invFog + N2.fogB * fog | 0);
+                      g2[r3 * 480 + e3] = tPort;
+                    }
+                  }
+                }
+              }
+            }
+            drawTopCap(gd.zTop, tG0, tG1, kw.top, 0.96);
+          }
+          if (hitAABB(gd.mx0, gd.my0, gd.mx1, gd.my1)) {
+            let tM0 = rbT0, tM1 = rbT1, hXM0 = rbHitX;
+            let uCam = gd.axis === `x` ? S2 : C2, uDir = gd.axis === `x` ? n3 : a3;
+            let rel0 = Math.max(0, Math.min(gd.g1 - gd.g0 - 1e-5, (uCam + uDir * tM0) - gd.g0));
+            let cell = Math.floor(rel0 / gd.perG), ph = rel0 - cell * gd.perG;
+            let tHit = -1, tTopEnd = -1, hSide = false, uLocal = 0;
+            if (ph < gd.mWG) {
+              tHit = tM0;
+              hSide = hXM0;
+              let tEndU = uDir > 1e-6 ? (gd.g0 + cell * gd.perG + gd.mWG - uCam) / uDir : uDir < -1e-6 ? (gd.g0 + cell * gd.perG - uCam) / uDir : 1e9;
+              tTopEnd = Math.min(tM1, tEndU);
+              uLocal = ph / gd.mWG;
+            } else if (Math.abs(uDir) > 1e-6) {
+              let uNext = uDir > 0 ? gd.g0 + (cell + 1) * gd.perG : gd.g0 + cell * gd.perG + gd.mWG;
+              let uEndN = uDir > 0 ? uNext + gd.mWG : gd.g0 + cell * gd.perG;
+              if (uNext >= gd.g0 + 0.001 && uNext <= gd.g1 - 0.001) {
+                let tCand = (uNext - uCam) / uDir;
+                if (tCand > tM0 && tCand < tM1) {
+                  tHit = tCand;
+                  hSide = gd.axis === `x`;
+                  tTopEnd = Math.min(tM1, (uEndN - uCam) / uDir);
+                  uLocal = hSide ? (C2 + a3 * tHit - gd.my0) / 0.24 : (S2 + n3 * tHit - gd.mx0) / 0.24;
+                }
+              }
+            }
+            if (tHit > 0) {
+              if (tHit > 0.14) {
+                let txM = Math.min(63, Math.max(0, Math.floor(uLocal * 64)));
+                drawVertBox(tHit, gd.zTop, gd.zMerlon, hSide, txM, kw.merlon, 1, 1.05);
+              }
+              if (tTopEnd > tHit) drawTopCap(gd.zMerlon, tHit, tTopEnd, kw.top, 1.06);
+            }
+          }
+        }
+      }
+      if (nearCastleStructs.length) {
+        let invDx = n3 === 0 ? 1e30 : 1 / n3, invDy = a3 === 0 ? 1e30 : 1 / a3;
+        let csHitAABB = (bx0, by0, bx1, by1) => {
+          let tx1 = n3 === 0 ? (S2 >= bx0 && S2 <= bx1 ? -1e9 : 1e9) : (bx0 - S2) * invDx;
+          let tx2 = n3 === 0 ? tx1 : (bx1 - S2) * invDx;
+          let ty1 = a3 === 0 ? (C2 >= by0 && C2 <= by1 ? -1e9 : 1e9) : (by0 - C2) * invDy;
+          let ty2 = a3 === 0 ? ty1 : (by1 - C2) * invDy;
+          let tMinX = tx1 < tx2 ? tx1 : tx2, tMaxX = tx1 > tx2 ? tx1 : tx2;
+          let tMinY = ty1 < ty2 ? ty1 : ty2, tMaxY = ty1 > ty2 ? ty1 : ty2;
+          let t0 = Math.max(0.14, tMinX, tMinY), t1 = Math.min(F2, tMaxX, tMaxY);
+          return t0 < t1 ? { t0, t1, hitX: tMinX >= tMinY } : null;
+        };
+        let drawCSTopCap = (zCap, tA, tB, tex, shadeMul) => {
+          if (ee2 <= zCap + 0.01 || tB <= tA) return;
+          let rA = Math.floor(k2 - (zCap - ee2) * re2 / tA), rB = Math.floor(k2 - (zCap - ee2) * re2 / tB);
+          let rMin = Math.max(k2 + 1, Math.min(rA, rB)), rMax = Math.min(269, Math.max(rA, rB));
+          for (let r3 = rMin; r3 <= rMax; r3++) {
+            let tH = (ee2 - zCap) * re2 / Math.max(0.5, r3 - k2);
+            if (tH < tA - 0.005 || tH > tB + 0.005 || tH >= g2[r3 * 480 + e3]) continue;
+            let tx = Math.floor((S2 + n3 * tH) * 64) & 63, ty = Math.floor((C2 + a3 * tH) * 64) & 63;
+            let px = tex[ty * 64 + tx];
+            let shade = Math.max(0.34, N2.ambient * (1.04 - tH / F2 * 0.4)) * shadeMul;
+            let fog = Math.min(0.9, Math.min(1, tH / F2) ** 1.4 * ie2), invFog = 1 - fog;
+            h2[r3 * 480 + e3] = qi(Math.min(255, (px & 255) * shade * invFog + N2.fogR * fog | 0), Math.min(255, (px >> 8 & 255) * shade * invFog + N2.fogG * fog | 0), Math.min(255, (px >> 16 & 255) * shade * invFog + N2.fogB * fog | 0));
+            g2[r3 * 480 + e3] = tH;
+          }
+        };
+        let rayA2 = n3 * n3 + a3 * a3;
+        for (let si = 0; si < nearCastleStructs.length; si++) {
+          let st = nearCastleStructs[si];
+          if (st.kind === `cylinder` && rayA2 > 1e-8) {
+            let ox = S2 - st.cx, oy = C2 - st.cy, B = ox * n3 + oy * a3, C = ox * ox + oy * oy - st.r * st.r;
+            let disc = B * B - rayA2 * C;
+            if (disc < 0) continue;
+            let sq = Math.sqrt(disc), t0 = (-B - sq) / rayA2, t1 = (-B + sq) / rayA2;
+            if (t1 <= 0.14 || t0 >= F2) continue;
+            let tHit = t0 > 0.14 ? t0 : t1;
+            if (tHit <= 0.14 || tHit >= F2) continue;
+            let hx = S2 + n3 * tHit - st.cx, hy = C2 + a3 * tHit - st.cy;
+            let ang = (Math.atan2(hy, hx) + Math.PI) / (Math.PI * 2);
+            let sun = Math.max(0.48, Math.min(1.12, 0.80 + (hx / st.r) * 0.22 - (hy / st.r) * 0.14));
+            let rTop = Math.floor(k2 - (st.z1 - ee2) * re2 / tHit), rBot = Math.floor(k2 - (st.z0 - ee2) * re2 / tHit);
+            let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), span = Math.max(1, rBot - rTop);
+            if (uEn >= uSt) {
+              let fog = Math.min(0.68, Math.min(1, tHit / F2) ** 1.45 * ie2), invFog = 1 - fog;
+              let baseShade = Math.max(0.34, N2.ambient * (1.06 - tHit / F2 * 0.35)) * sun;
+              let txU = Math.floor(ang * st.r * 96) & 63;
+              let winPeriod = Math.max(6, Math.round(st.r * 5));
+              let wAng = (ang * winPeriod) % 1;
+              let ribs = Math.max(8, Math.round(st.r * 6)), ribPh = Math.abs(((ang * ribs) % 1) - 0.5);
+              let spanH = Math.max(0.5, st.z1 - st.z0);
+              for (let r3 = uSt; r3 <= uEn; r3++) {
+                if (tHit >= g2[r3 * 480 + e3]) continue;
+                let vF = (r3 - rTop) / span;
+                let tyV = Math.floor(vF * spanH * 32) & 63;
+                let px = st.stoneTex[tyV * 64 + txU];
+                let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+                let glow = baseShade;
+                if (Math.abs(vF - 0.18) < 0.011 || Math.abs(vF - 0.46) < 0.011 || Math.abs(vF - 0.74) < 0.011) {
+                  pr *= 0.62; pg *= 0.61; pb *= 0.60;
+                } else if (Math.abs(vF - 0.165) < 0.01 || Math.abs(vF - 0.445) < 0.01 || Math.abs(vF - 0.725) < 0.01) {
+                  pr *= 1.15; pg *= 1.13; pb *= 1.10;
+                } else if (vF > 0.92) {
+                  if (vF < 0.932) { pr *= 0.64; pg *= 0.64; pb *= 0.62; }
+                  else { pr *= 0.78; pg *= 0.78; pb *= 0.76; }
+                } else if (ribPh > 0.455 && vF > 0.08) {
+                  pr *= 0.66; pg *= 0.66; pb *= 0.65;
+                } else if (ribPh > 0.425 && vF > 0.08) {
+                  pr *= 1.09; pg *= 1.08; pb *= 1.05;
+                }
+                if (st.windows && Math.abs(wAng - 0.5) < 0.145) {
+                  let wx = Math.abs(wAng - 0.5) / 0.145;
+                  for (let wy of (st.winRows || [0.28, 0.56, 0.82])) {
+                    let dyW = vF - wy;
+                    if (dyW > -0.058 && dyW < 0.055 && dyW > -0.058 + wx * wx * 0.030) {
+                      if (wx > 0.84 || dyW > 0.047) { pr *= 0.55; pg *= 0.54; pb *= 0.52; }
+                      else if (wx > 0.70 || dyW > 0.039) { pr = 104; pg = 98; pb = 88; }
+                      else if (wx < 0.14 || Math.abs(dyW) < 0.008) { pr = 36; pg = 34; pb = 36; }
+                      else { pr = 252; pg = 206; pb = 112; glow = P2 ? 1.28 : baseShade * 1.18; }
+                      break;
+                    }
+                  }
+                }
+                if (st.corbel && vF < 0.075) {
+                  let cAng = (ang * Math.max(10, Math.round(st.r * 14))) % 1;
+                  if (vF < 0.012 || (vF >= 0.024 && (cAng < 0.07 || Math.abs(cAng - 0.48) < 0.06))) {
+                    pr *= 0.58; pg *= 0.58; pb *= 0.56;
+                  } else if (vF < 0.028) { pr *= 1.12; pg *= 1.10; pb *= 1.08; }
+                  else if (cAng < 0.48) { pr *= 0.66; pg *= 0.66; pb *= 0.68; }
+                  else { pr *= 0.94; pg *= 0.92; pb *= 0.89; }
+                }
+                h2[r3 * 480 + e3] = qi(Math.min(255, pr * glow * invFog + N2.fogR * fog | 0), Math.min(255, pg * glow * invFog + N2.fogG * fog | 0), Math.min(255, pb * glow * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = tHit;
+              }
+            }
+          } else if (st.kind === `cone` && rayA2 > 1e-8) {
+            let ox = S2 - st.cx, oy = C2 - st.cy, B = ox * n3 + oy * a3, C = ox * ox + oy * oy - (st.r + 0.08) * (st.r + 0.08);
+            let disc = B * B - rayA2 * C;
+            if (disc < 0) continue;
+            let sq = Math.sqrt(disc), tEnt = Math.max(0.14, (-B - sq) / rayA2), tExt = Math.min(F2, (-B + sq) / rayA2);
+            if (tEnt >= tExt) continue;
+            let coneH = Math.max(0.2, st.z1 - st.z0), kCone = st.r / coneH, k2C = kCone * kCone;
+            let zApex = st.z1, pz = ee2 - zApex;
+            let rTopBound = Math.max(0, Math.floor(k2 - (st.z1 - ee2) * re2 / tEnt) - 2);
+            let rBotBound = Math.min(269, Math.floor(k2 - (st.z0 - ee2) * re2 / tExt) + 2);
+            if (rBotBound < rTopBound) {
+              let rA = Math.floor(k2 - (st.z0 - ee2) * re2 / tEnt), rB = Math.floor(k2 - (st.z1 - ee2) * re2 / tExt);
+              rTopBound = Math.max(0, Math.min(rA, rB) - 2);
+              rBotBound = Math.min(269, Math.max(rA, rB) + 2);
+            }
+            for (let r3 = rTopBound; r3 <= rBotBound; r3++) {
+              let dz = (k2 - r3) / re2;
+              let qa = rayA2 - k2C * dz * dz, qb = B - k2C * pz * dz, qc = ox * ox + oy * oy - k2C * pz * pz;
+              let qd = qb * qb - qa * qc;
+              if (qd < 0 || Math.abs(qa) < 1e-8) continue;
+              let qsq = Math.sqrt(qd);
+              let c1 = (-qb - qsq) / qa, c2 = (-qb + qsq) / qa;
+              let tHit = -1;
+              for (let tc of (c1 < c2 ? [c1, c2] : [c2, c1])) {
+                if (tc < 0.14 || tc > F2) continue;
+                let zRel = pz + dz * tc;
+                if (zRel >= -coneH && zRel <= 0) { tHit = tc; break; }
+              }
+              if (tHit < 0 || tHit >= g2[r3 * 480 + e3]) continue;
+              let zRel = pz + dz * tHit, vFrac = Math.max(0, Math.min(0.999, -zRel / coneH));
+              let hx = S2 + n3 * tHit - st.cx, hy = C2 + a3 * tHit - st.cy;
+              let ang = (Math.atan2(hy, hx) + Math.PI) / (Math.PI * 2);
+              let sun = Math.max(0.45, Math.min(1.12, 0.80 + (hx / Math.max(0.2, st.r)) * 0.24 - (hy / Math.max(0.2, st.r)) * 0.14));
+              let px = st.slateTex[(Math.floor(vFrac * 96) & 63) * 64 + (Math.floor(ang * st.r * 96) & 63)];
+              let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+              let shade = Math.max(0.34, N2.ambient * (1.06 - tHit / F2 * 0.35)) * sun;
+              if (vFrac < 0.055) { pr = 218; pg = 188; pb = 108; shade = P2 ? 1.15 : shade * 1.12; }
+              else if (vFrac > 0.965) { pr = 25; pg = 27; pb = 34; }
+              else if (st.hasDormers) {
+                let dCols = Math.max(6, Math.round(st.r * 4.5)), dp = (ang * dCols) % 1;
+                let dxD = Math.abs(dp - 0.5);
+                for (let dv of [0.30, 0.52, 0.74]) {
+                  let dyD = vFrac - dv;
+                  if (dxD < 0.16 && dyD > -0.055 && dyD < 0.055 && dyD > -0.055 + dxD * 0.22) {
+                    if (dyD < -0.018 && dxD > 0.09) { pr = 28; pg = 30; pb = 36; }
+                    else if (dxD > 0.135 || dyD > 0.048) { pr = 27; pg = 25; pb = 29; }
+                    else if (dxD > 0.095 || dyD > 0.040) { pr = 122; pg = 114; pb = 104; }
+                    else { pr = 250; pg = 204; pb = 112; shade = P2 ? 1.24 : shade * 1.16; }
+                    break;
+                  }
+                }
+              }
+              let fog = Math.min(0.68, Math.min(1, tHit / F2) ** 1.45 * ie2), invFog = 1 - fog;
+              h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+              g2[r3 * 480 + e3] = tHit;
+            }
+          } else if (st.kind === `dome` && rayA2 > 1e-8) {
+            let czD = st.bz + (st.z0Off ?? 0);
+            let ox = S2 - st.cx, oy = C2 - st.cy, oz = ee2 - czD, rSq = st.r * st.r;
+            let uX = n3 / Math.sqrt(rayA2), uY = a3 / Math.sqrt(rayA2), invLen = 1 / Math.sqrt(rayA2);
+            let rBndT = Math.max(0, Math.floor(k2 - (st.z1 - ee2) * re2 / Math.max(0.3, Math.hypot(ox, oy) - st.r)) - 2);
+            let rBndB = Math.min(269, Math.floor(k2 - (st.z0 - ee2) * re2 / Math.max(0.3, Math.hypot(ox, oy) + st.r)) + 2);
+            for (let r3 = rBndT; r3 <= rBndB; r3++) {
+              let dz = ((k2 - r3) / re2) * invLen;
+              let dMag2 = 1 + dz * dz;
+              let bD = ox * uX + oy * uY + oz * dz;
+              let cD = ox * ox + oy * oy + oz * oz - rSq;
+              let disc = bD * bD - dMag2 * cD;
+              if (disc < 0) continue;
+              let sqD = Math.sqrt(disc);
+              let s1 = (-bD - sqD) / dMag2, s2 = (-bD + sqD) / dMag2;
+              let tHit = -1;
+              for (let sRay of (s1 < s2 ? [s1, s2] : [s2, s1])) {
+                let tH = sRay * invLen;
+                if (tH < 0.14 || tH > F2) continue;
+                let zH = ee2 + ((k2 - r3) / re2) * tH;
+                if (zH >= st.z0 && zH <= st.z1) { tHit = tH; break; }
+              }
+              if (tHit < 0 || tHit >= g2[r3 * 480 + e3]) continue;
+              let hx = S2 + n3 * tHit - st.cx, hy = C2 + a3 * tHit - st.cy;
+              let hz = ee2 + ((k2 - r3) / re2) * tHit - czD;
+              let ang = (Math.atan2(hy, hx) + Math.PI) / (Math.PI * 2);
+              let elev = Math.max(0, Math.min(1, hz / Math.max(0.2, st.r)));
+              let rib = Math.abs(((ang * 12) % 1) - 0.5) < 0.065 || Math.abs(((elev * 5) % 1) - 0.5) < 0.08;
+              let pr = 112, pg = 178, pb = 166;
+              if (elev > 0.90) { pr = 216; pg = 182; pb = 94; }
+              else if (rib) { pr = 34; pg = 38; pb = 42; }
+              else {
+                let gl = st.glassTex[(Math.floor(elev * 64) & 63) * 64 + (Math.floor(ang * 128) & 63)];
+                pr = (gl & 255) * 1.15; pg = (gl >> 8 & 255) * 1.18; pb = (gl >> 16 & 255) * 1.12;
+              }
+              let sun = Math.max(0.55, Math.min(1.16, 0.84 + (hx / st.r) * 0.20 + elev * 0.18));
+              let shade = Math.max(0.36, N2.ambient * (1.06 - tHit / F2 * 0.34)) * sun;
+              let fog = Math.min(0.68, Math.min(1, tHit / F2) ** 1.45 * ie2), invFog = 1 - fog;
+              h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+              g2[r3 * 480 + e3] = tHit;
+            }
+          } else if (st.kind === `staircase_3d`) {
+            let hb = csHitAABB(st.x0, st.y0, st.x1, st.y1);
+            if (!hb) continue;
+            let { t0, t1, hitX } = hb;
+            let steps = st.steps || 8, axis = st.axis || `y`, dir = st.dir ?? -1;
+            let spanU = Math.max(0.2, axis === `y` ? st.y1 - st.y0 : st.x1 - st.x0);
+            let spanV = Math.max(0.2, axis === `y` ? st.x1 - st.x0 : st.y1 - st.y0);
+            let u0 = axis === `y` ? st.y0 : st.x0, v0 = axis === `y` ? st.x0 : st.y0;
+            let zLow = st.z0, zHigh = st.z1;
+            let tA = Math.max(0.2, t0), tB = Math.max(0.2, t1);
+            let rT0 = Math.floor(k2 - (zHigh + 0.38 - ee2) * re2 / tA), rT1 = Math.floor(k2 - (zHigh + 0.38 - ee2) * re2 / tB);
+            let rB0 = Math.floor(k2 - (zLow - ee2) * re2 / tA), rB1 = Math.floor(k2 - (zLow - ee2) * re2 / tB);
+            let rStart = Math.max(0, Math.min(rT0, rT1, rB0, rB1) - 1);
+            let rEnd = Math.min(269, Math.max(rT0, rT1, rB0, rB1) + 1);
+            let zPerStep = (zHigh - zLow) / steps;
+            for (let r3 = rStart; r3 <= rEnd; r3++) {
+              if (t0 >= g2[r3 * 480 + e3]) continue;
+              let mSl = (k2 - r3) / re2;
+              let drawn = false;
+              let nSam = 14, dt = Math.max(0.015, (t1 - t0) / nSam);
+              for (let si2 = 0; si2 <= nSam; si2++) {
+                let t = t0 + dt * si2;
+                if (t < 0.14 || t >= g2[r3 * 480 + e3] || t > F2) break;
+                let hx = S2 + n3 * t, hy = C2 + a3 * t, hz = ee2 + mSl * t;
+                let uRel = ((axis === `y` ? hy : hx) - u0) / spanU;
+                let vRel = ((axis === `y` ? hx : hy) - v0) / spanV;
+                if (uRel < -0.01 || uRel > 1.01 || vRel < -0.01 || vRel > 1.01) continue;
+                let prog = dir < 0 ? 1 - uRel : uRel;
+                let stepIdx = Math.max(0, Math.min(steps - 1, Math.floor(prog * steps)));
+                let zStep = zLow + (stepIdx + 1) * zPerStep;
+                let onBal = st.hasBalustrade && (vRel < 0.11 || vRel > 0.89);
+                let balTop = zLow + Math.max(0, prog) * (zHigh - zLow) + 0.34;
+                if (hz >= zLow - 0.05 && (hz <= zStep || (onBal && hz <= balTop))) {
+                  let px = (st.stoneTex)[(Math.floor(hz * 48) & 63) * 64 + (Math.floor((hx + hy) * 48) & 63)];
+                  let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+                  if (onBal && hz > zStep) {
+                    let post = ((prog * steps) % 1) < 0.25 || hz > balTop - 0.05;
+                    if (hz > balTop - 0.03) { pr = 27; pg = 25; pb = 29; }
+                    else if (!post && hz < balTop - 0.09) continue;
+                    else { pr *= 1.14; pg *= 1.12; pb *= 1.08; }
+                  } else if (Math.abs(hz - zStep) < 0.035) {
+                    pr = Math.min(255, pr * 1.25); pg = Math.min(255, pg * 1.22); pb = Math.min(255, pb * 1.16);
+                  } else if (((prog * steps) % 1) < 0.06) {
+                    pr = 27; pg = 25; pb = 29;
+                  }
+                  let fMul = hitX ? 0.90 : 0.98;
+                  let shade = Math.max(0.35, N2.ambient * (1.05 - t / F2 * 0.35)) * fMul;
+                  let fog = Math.min(0.68, Math.min(1, t / F2) ** 1.45 * ie2), invFog = 1 - fog;
+                  h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = t;
+                  drawn = true;
+                  break;
+                }
+              }
+              if (drawn) continue;
+            }
+          } else if (st.kind === `box` || st.kind === `crenel_wall` || st.kind === `greenhouse`) {
+            let hb = csHitAABB(st.x0, st.y0, st.x1, st.y1);
+            if (!hb) continue;
+            let { t0, t1, hitX } = hb;
+            let wX = Math.max(0.1, st.x1 - st.x0), wY = Math.max(0.1, st.y1 - st.y0);
+            if (t0 > 0.14 && t0 < F2) {
+              let uF = hitX ? (C2 + a3 * t0 - st.y0) / wY : (S2 + n3 * t0 - st.x0) / wX;
+              let uCoord = hitX ? C2 + a3 * t0 : S2 + n3 * t0;
+              let txP = Math.floor(uCoord * 64) & 63;
+              let rTop = Math.floor(k2 - (st.z1 - ee2) * re2 / t0), rBot = Math.floor(k2 - (st.z0 - ee2) * re2 / t0);
+              let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), span = Math.max(1, rBot - rTop);
+              if (uEn >= uSt) {
+                let fMul = hitX ? 0.89 : (a3 > 0 ? 1.0 : 0.84);
+                let shade = Math.max(0.34, N2.ambient * (1.05 - t0 / F2 * 0.36)) * fMul;
+                let fog = Math.min(0.68, Math.min(1, t0 / F2) ** 1.45 * ie2), invFog = 1 - fog;
+                let boxTex = st.kind === `greenhouse` ? st.glassTex : st.tex;
+                let clockFace = st.hasClock && ((st.frontAxis === `x` && !hitX) || (st.frontAxis === `y` && hitX));
+                let spanH = Math.max(0.3, st.z1 - st.z0);
+                let winCols = st.winCols || Math.max(2, Math.round((hitX ? wY : wX) * 0.85));
+                let wPh = (uF * winCols) % 1;
+                for (let r3 = uSt; r3 <= uEn; r3++) {
+                  if (t0 >= g2[r3 * 480 + e3]) continue;
+                  let vF = (r3 - rTop) / span;
+                  if (st.kind === `crenel_wall` && vF < 0.24) {
+                    let seg = ((uCoord * 1.4) % 1 + 1) % 1;
+                    if (seg > 0.56) continue;
+                    if (seg < 0.04 || seg > 0.52 || vF < 0.03) {
+                      h2[r3 * 480 + e3] = qi(48 * shade * invFog + N2.fogR * fog | 0, 44 * shade * invFog + N2.fogG * fog | 0, 40 * shade * invFog + N2.fogB * fog | 0);
+                      g2[r3 * 480 + e3] = t0;
+                      continue;
+                    }
+                  }
+                  let px = boxTex[(Math.floor(vF * spanH * 32) & 63) * 64 + txP];
+                  let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255, glow = shade;
+                  if (st.kind === `crenel_wall` && vF < 0.29 && vF >= 0.22) {
+                    if (vF < 0.24) { pr *= 0.58; pg *= 0.58; pb *= 0.56; }
+                    else { pr *= 1.14; pg *= 1.12; pb *= 1.10; }
+                  } else if (st.kind === `greenhouse` && vF > 0.78) {
+                    if (vF < 0.805) { pr = 40; pg = 40; pb = 42; }
+                    else { pr = 104; pg = 98; pb = 88; }
+                  } else if (st.kind === `box` && (uF < 0.035 || uF > 0.965 || vF < 0.025)) {
+                    pr *= 0.62; pg *= 0.62; pb *= 0.60;
+                  } else if (st.kind === `box` && (uF < 0.08 || uF > 0.92)) {
+                    pr *= 1.11; pg *= 1.10; pb *= 1.07;
+                  }
+                  if (st.windows && !clockFace && Math.abs(wPh - 0.5) < 0.22 && vF > 0.14 && vF < 0.92) {
+                    let wx = Math.abs(wPh - 0.5) / 0.22;
+                    for (let wy of (st.winRows || [0.34, 0.70])) {
+                      let dyW = vF - wy;
+                      if (dyW > -0.11 && dyW < 0.11 && dyW > -0.11 + wx * wx * 0.048) {
+                        if (wx > 0.84 || dyW > 0.095) { pr *= 0.56; pg *= 0.55; pb *= 0.53; }
+                        else if (wx > 0.68 || dyW > 0.082) { pr = 108; pg = 101; pb = 91; }
+                        else if (wx < 0.13 || Math.abs(dyW) < 0.015) { pr = 36; pg = 34; pb = 36; }
+                        else { pr = 250; pg = 204; pb = 112; glow = P2 ? 1.26 : shade * 1.16; }
+                        break;
+                      }
+                    }
+                  }
+                  if (clockFace && vF > 0.10 && vF < 0.62 && Math.abs(uF - 0.5) < 0.36) {
+                    let wSpan = hitX ? wY : wX;
+                    let rClk = Math.min(wSpan, spanH) * 0.25;
+                    let cdx = ((uF - 0.5) * wSpan) / Math.max(0.2, rClk);
+                    let cdy = ((vF - 0.34) * spanH) / Math.max(0.2, rClk);
+                    let cd = Math.hypot(cdx, cdy);
+                    if (cd < 1.0) {
+                      if (cd > 0.93) { pr = 34; pg = 32; pb = 36; }
+                      else if (cd > 0.80) { pr = 216; pg = 174; pb = 80; }
+                      else if (cd > 0.68 && Math.abs(Math.sin(Math.atan2(cdy, cdx) * 6)) < 0.12) { pr = 64; pg = 54; pb = 42; }
+                      else if (Math.abs(cdx) < 0.08 && cdy < 0 && cdy > -0.68 || Math.abs(cdy) < 0.08 && cdx > 0 && cdx < 0.58) { pr = 30; pg = 28; pb = 32; }
+                      else { pr = 248; pg = 236; pb = 198; glow = P2 ? 1.24 : shade * 1.12; }
+                    }
+                  } else if (st.hasClock && !clockFace && vF > 0.16 && vF < 0.86 && (Math.abs(uF - 0.32) < 0.08 || Math.abs(uF - 0.68) < 0.08)) {
+                    let wy = (vF * 3) % 1;
+                    if (wy > 0.15 && wy < 0.82) { pr = 246; pg = 198; pb = 108; glow = P2 ? 1.2 : shade * 1.12; }
+                  }
+                  h2[r3 * 480 + e3] = qi(Math.min(255, pr * glow * invFog + N2.fogR * fog | 0), Math.min(255, pg * glow * invFog + N2.fogG * fog | 0), Math.min(255, pb * glow * invFog + N2.fogB * fog | 0));
+                  g2[r3 * 480 + e3] = t0;
+                }
+              }
+            }
+            if (st.kind !== `greenhouse`) drawCSTopCap(st.z1, t0, t1, st.kind === `crenel_wall` ? st.stoneTex : st.tex, 0.96);
+          } else if (st.kind === `gable_roof`) {
+            let hb = csHitAABB(st.x0, st.y0, st.x1, st.y1);
+            if (!hb) continue;
+            let { t0, t1 } = hb;
+            let axis = st.axis || `x`, midC = axis === `x` ? (st.y0 + st.y1) * 0.5 : (st.x0 + st.x1) * 0.5;
+            let halfSpan = Math.max(0.2, (axis === `x` ? (st.y1 - st.y0) : (st.x1 - st.x0)) * 0.5);
+            let rTex = st.texKind === `greenhouse` ? st.glassTex : st.slateTex;
+            for (let eSign of [-1, 1]) {
+              let sRate = (st.z1 - st.z0) / halfSpan;
+              let camOff = ((axis === `x` ? C2 : S2) - midC) * eSign;
+              let dirOff = (axis === `x` ? a3 : n3) * eSign;
+              let Z0 = st.z1 - camOff * sRate, dZ = -dirOff * sRate;
+              let rA = Math.floor(k2 - (Z0 + dZ * t0 - ee2) * re2 / t0), rB = Math.floor(k2 - (Z0 + dZ * t1 - ee2) * re2 / t1);
+              let rMin = Math.max(0, Math.min(rA, rB) - 1), rMax = Math.min(269, Math.max(rA, rB) + 1);
+              for (let r3 = rMin; r3 <= rMax; r3++) {
+                let mSl = (k2 - r3) / re2, denom = mSl - dZ;
+                if (Math.abs(denom) < 1e-5) continue;
+                let t = (Z0 - ee2) / denom;
+                if (t < t0 - 0.004 || t > t1 + 0.004 || t >= g2[r3 * 480 + e3]) continue;
+                let hx = S2 + n3 * t, hy = C2 + a3 * t;
+                let dR = (((axis === `x` ? hy : hx) - midC) * eSign) / halfSpan;
+                if (dR < 0 || dR > 1.03) continue;
+                let uL = axis === `x` ? hx : hy;
+                let px = rTex[(Math.floor(dR * 64) & 63) * 64 + (Math.floor(uL * 48) & 63)];
+                let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+                if (st.texKind === `greenhouse`) {
+                  if (dR < 0.04 || dR > 0.96) { pr = 42; pg = 46; pb = 48; }
+                } else {
+                  if (dR < 0.045) { pr = Math.min(255, pr * 1.20 + 8); pg = Math.min(255, pg * 1.20 + 8); pb = Math.min(255, pb * 1.24 + 10); }
+                  else if (dR > 0.96) { pr *= 0.72; pg *= 0.74; pb *= 0.78; }
+                }
+                let shade = Math.max(0.36, N2.ambient * (1.05 - t / F2 * 0.36)) * (eSign < 0 ? 1.06 : 0.86);
+                let fog = Math.min(0.68, Math.min(1, t / F2) ** 1.45 * ie2), invFog = 1 - fog;
+                h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = t;
+              }
+            }
+            let rLen = axis === `x` ? (st.x1 - st.x0) : (st.y1 - st.y0);
+            let gInset = Math.min(rLen * 0.22, st.texKind === `greenhouse` ? 0.08 : 0.16);
+            let gx0 = axis === `x` ? st.x0 + gInset : st.x0 + 0.03, gx1 = axis === `x` ? st.x1 - gInset : st.x1 - 0.03;
+            let gy0 = axis === `y` ? st.y0 + gInset : st.y0 + 0.03, gy1 = axis === `y` ? st.y1 - gInset : st.y1 - 0.03;
+            let ghb = gx1 > gx0 && gy1 > gy0 ? csHitAABB(gx0, gy0, gx1, gy1) : null;
+            if (ghb && ((axis === `y` && !ghb.hitX) || (axis === `x` && ghb.hitX))) {
+              let gt0 = ghb.t0;
+              if (gt0 > 0.14 && gt0 < F2) {
+                let hxG = S2 + n3 * gt0, hyG = C2 + a3 * gt0;
+                let uGW = axis === `x` ? hyG : hxG;
+                let dRG = Math.abs(uGW - midC) / halfSpan;
+                if (dRG <= 1.0) {
+                  let zGableTop = st.z1 - (st.z1 - st.z0) * dRG;
+                  let rGTop = Math.floor(k2 - (zGableTop - ee2) * re2 / gt0), rGBot = Math.floor(k2 - (st.z0 - ee2) * re2 / gt0);
+                  let uStG = Math.max(0, rGTop), uEnG = Math.min(269, rGBot);
+                  if (uEnG >= uStG) {
+                    let fMulG = ghb.hitX ? 0.89 : (a3 > 0 ? 1.0 : 0.88);
+                    let shadeG = Math.max(0.36, N2.ambient * (1.05 - gt0 / F2 * 0.36)) * fMulG;
+                    let fogG = Math.min(0.68, Math.min(1, gt0 / F2) ** 1.45 * ie2), invFogG = 1 - fogG;
+                    let txG = Math.floor(uGW * 64) & 63;
+                    let spanG = Math.max(0.2, st.z1 - st.z0);
+                    for (let r3 = uStG; r3 <= uEnG; r3++) {
+                      if (gt0 >= g2[r3 * 480 + e3]) continue;
+                      let zR = ee2 + ((k2 - r3) / re2) * gt0;
+                      let dTop = zGableTop - zR;
+                      let pr, pg, pb, glowG = shadeG;
+                      if (st.texKind === `greenhouse`) {
+                        let px = st.glassTex[(Math.floor(zR * 32) & 63) * 64 + txG];
+                        pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                        if (dTop < 0.08 || (zR - st.z0) < 0.05 || dRG < 0.04) { pr = 42; pg = 46; pb = 48; }
+                      } else if (dTop < 0.15) {
+                        let px = st.slateTex[(Math.floor(dRG * 64) & 63) * 64 + txG];
+                        pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                        if (dTop < 0.03) { pr = Math.min(255, pr * 1.15 + 6); pg = Math.min(255, pg * 1.15 + 6); pb = Math.min(255, pb * 1.18 + 8); }
+                        else if (dTop > 0.12) { pr *= 0.65; pg *= 0.66; pb *= 0.68; }
+                      } else {
+                        let px = st.stoneTex[(Math.floor(zR * 32) & 63) * 64 + txG];
+                        pr = px & 255; pg = px >> 8 & 255; pb = px >> 16 & 255;
+                        if (dTop < 0.25) { pr *= 1.15; pg *= 1.13; pb *= 1.10; }
+                        else if (st.hasGableWindow) {
+                          let wV = (zR - st.z0) / spanG;
+                          if (dRG < 0.19 && wV > 0.12 && wV < 0.58 - dRG * 1.1) {
+                            if (dRG > 0.15 || wV < 0.16) { pr *= 1.12; pg *= 1.10; pb *= 1.07; }
+                            else if (dRG > 0.12 || dRG < 0.025 || Math.abs(wV - 0.34) < 0.025) { pr = 36; pg = 34; pb = 38; }
+                            else { pr = 248; pg = 202; pb = 110; glowG = P2 ? 1.24 : shadeG * 1.15; }
+                          }
+                        }
+                      }
+                      h2[r3 * 480 + e3] = qi(Math.min(255, pr * glowG * invFogG + N2.fogR * fogG | 0), Math.min(255, pg * glowG * invFogG + N2.fogG * fogG | 0), Math.min(255, pb * glowG * invFogG + N2.fogB * fogG | 0));
+                      g2[r3 * 480 + e3] = gt0;
+                    }
+                  }
+                }
+              }
+            }
+          } else if (st.kind === `viaduct_arch`) {
+            let hb = csHitAABB(st.x0, st.y0, st.x1, st.y1);
+            if (!hb) continue;
+            let { t0, t1, hitX } = hb;
+            let spans = st.spans || 5, uStart = st.axis === `x` ? st.x0 : st.y0, uEnd = st.axis === `x` ? st.x1 : st.y1;
+            let uLen = Math.max(0.5, uEnd - uStart), per = uLen / spans;
+            let zDeck = st.bz + (st.zDeckOff ?? 0.65), zPara = st.bz + (st.zParaOff ?? 1.15);
+            if (t0 > 0.14 && t0 < F2) {
+              let uC = st.axis === `x` ? S2 + n3 * t0 : C2 + a3 * t0;
+              let ph = (((uC - uStart) % per) + per) % per / per;
+              let archW = Math.abs(ph - 0.5) / 0.34;
+              let zVoidTop = archW < 1 ? (st.z0 + 0.05) + (zDeck - st.z0 - 0.28) * Math.sqrt(1 - archW * archW) : st.z0;
+              let rTop = Math.floor(k2 - (zPara - ee2) * re2 / t0), rBot = Math.floor(k2 - (st.z0 - ee2) * re2 / t0);
+              let uSt = Math.max(0, rTop), uEn = Math.min(269, rBot), fullSp = Math.max(1, rBot - rTop);
+              let fMul = hitX ? 0.88 : (a3 > 0 ? 1.0 : 0.84);
+              let shade = Math.max(0.34, N2.ambient * (1.05 - t0 / F2 * 0.36)) * fMul;
+              let fog = Math.min(0.68, Math.min(1, t0 / F2) ** 1.45 * ie2), invFog = 1 - fog;
+              let txV = Math.floor(uC * 64) & 63;
+              for (let r3 = uSt; r3 <= uEn; r3++) {
+                if (t0 >= g2[r3 * 480 + e3]) continue;
+                let zR = ee2 + ((k2 - r3) / re2) * t0;
+                if (archW < 1 && zR < zVoidTop) continue;
+                if (zR > zDeck + 0.14 && Math.abs(ph - 0.5) < 0.22 && zR < zPara - 0.10) continue;
+                let tyV = Math.floor(((r3 - rTop) / fullSp) * 64) & 63;
+                let px = st.stoneTex[tyV * 64 + txV];
+                let pr = px & 255, pg = px >> 8 & 255, pb = px >> 16 & 255;
+                if ((archW >= 1 && archW < 1.06 && zR <= zVoidTop + 0.10) || (archW < 1 && zR < zVoidTop + 0.04) || Math.abs(zR - zPara) < 0.03) {
+                  pr *= 0.58; pg *= 0.58; pb *= 0.56;
+                } else if ((archW >= 1 && archW < 1.18 && zR <= zVoidTop + 0.18) || Math.abs(zR - zDeck) < 0.08 || zR > zPara - 0.08) {
+                  pr *= 1.14; pg *= 1.12; pb *= 1.09;
+                } else if (Math.abs(ph - 0.5) > 0.42) {
+                  pr *= 0.88; pg *= 0.88; pb *= 0.86;
+                }
+                h2[r3 * 480 + e3] = qi(Math.min(255, pr * shade * invFog + N2.fogR * fog | 0), Math.min(255, pg * shade * invFog + N2.fogG * fog | 0), Math.min(255, pb * shade * invFog + N2.fogB * fog | 0));
+                g2[r3 * 480 + e3] = t0;
+              }
+            }
+            drawCSTopCap(zDeck, t0, t1, st.stoneTex, 0.94);
           }
         }
       }
@@ -11870,10 +15438,11 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
     }
     {
       const lim2 = Math.min(269, k2);
+      const cutD = isDaggerfordClear ? 42 : 28;
       for (let yy2 = 0; yy2 < lim2; yy2++) for (let xx2 = 0; xx2 < 480; xx2++) {
         const q2 = yy2 * 480 + xx2;
         const dd2 = g2[q2];
-        if (dd2 > 16 && dd2 < 998) h2[q2] = globalThis.hSnapG[q2];
+        if (dd2 > cutD && dd2 < 998) h2[q2] = globalThis.hSnapG[q2];
       }
     }
     try {
@@ -12041,7 +15610,7 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
         this.offCtx.restore();
       } else if (e3.kind === `worldProp`) {
         let t4 = e3.data, n4 = Hi(), r4 = m2.bush;
-        t4.kind === `tall_grass` ? r4 = n4?.ready ? t4.variant === 0 ? n4.props.tallGrass : n4.props.fern : t4.variant === 0 ? m2.tallGrass0 : m2.tallGrass1 : t4.kind === `zk_house` ? r4 = globalThis.zkHouses && globalThis.zkHouses.length ? globalThis.zkHouses[t4.variant] : m2.rock0 : t4.kind === `rock` ? r4 = globalThis.zkRT && globalThis.zkRT.length && zkRockHash(e3.x, e3.y) % 5 === 0 && globalThis.zkBiomes?.[Math.floor(e3.y)]?.[Math.floor(e3.x)] !== `forest` ? globalThis.zkRT[zkRockHash(e3.x * 3.7 + 1.3, e3.y * 2.9 + 0.7) % globalThis.zkRT.length] : n4?.ready ? n4.props.mossyBoulders : t4.variant === 0 ? m2.rock0 : m2.rock1 : t4.kind === `stump` ? r4 = n4?.ready ? n4.props.stump : m2.stump : t4.kind === `giant_mushroom` ? r4 = n4?.ready ? n4.props.purpleMushroom : m2.giantMushroom : t4.kind === `purple_flowers` ? r4 = n4?.ready ? n4.props.purpleFlowerBush : m2.purpleFlowers : t4.kind === `yellow_flowers` ? r4 = n4?.ready ? n4.props.bush : m2.yellowFlowers : t4.kind === `fence` ? r4 = n4?.ready ? n4.props.fence : m2.fence : t4.kind === `lamp_post` ? r4 = n4?.ready ? n4.props.lanternPost : m2.lampPost : t4.kind === `spire_rock` ? r4 = m2.spireRock : t4.kind === `ruin_pillar` ? r4 = n4?.ready ? n4.props.ruinPillar : m2.spireRock : t4.kind === `ruin_arch` ? r4 = n4?.ready ? n4.props.ruinArch : m2.spireRock : t4.kind === `ruin_broken_arch` ? r4 = n4?.ready ? n4.props.ruinBrokenArch : m2.spireRock : t4.kind === `tavern_table` && (r4 = n4?.ready ? n4.props.crate : m2.tavernTable);
+        t4.kind === `tall_grass` ? r4 = n4?.ready ? t4.variant === 0 ? n4.props.tallGrass : n4.props.fern : t4.variant === 0 ? m2.tallGrass0 : m2.tallGrass1 : t4.kind === `zk_house` ? r4 = globalThis.zkHouses && globalThis.zkHouses.length ? globalThis.zkHouses[t4.variant] : m2.rock0 : t4.kind === `rock` ? r4 = globalThis.zkRT && globalThis.zkRT.length && zkRockHash(e3.x, e3.y) % 5 === 0 && globalThis.zkBiomes?.[Math.floor(e3.y)]?.[Math.floor(e3.x)] !== `forest` ? globalThis.zkRT[zkRockHash(e3.x * 3.7 + 1.3, e3.y * 2.9 + 0.7) % globalThis.zkRT.length] : n4?.ready ? n4.props.mossyBoulders : t4.variant === 0 ? m2.rock0 : m2.rock1 : t4.kind === `stump` ? r4 = n4?.ready ? n4.props.stump : m2.stump : t4.kind === `giant_mushroom` ? r4 = n4?.ready ? n4.props.purpleMushroom : m2.giantMushroom : t4.kind === `purple_flowers` ? r4 = n4?.ready ? n4.props.purpleFlowerBush : m2.purpleFlowers : t4.kind === `yellow_flowers` ? r4 = n4?.ready ? n4.props.bush : m2.yellowFlowers : t4.kind === `fence` ? r4 = n4?.ready ? n4.props.fence : m2.fence : t4.kind === `lamp_post` ? r4 = n4?.ready ? n4.props.lanternPost : m2.lampPost : t4.kind === `spire_rock` ? r4 = m2.spireRock : t4.kind === `ruin_pillar` ? r4 = n4?.ready ? n4.props.ruinPillar : m2.spireRock : t4.kind === `ruin_arch` ? r4 = n4?.ready ? n4.props.ruinArch : m2.spireRock : t4.kind === `ruin_broken_arch` ? r4 = n4?.ready ? n4.props.ruinBrokenArch : m2.spireRock : t4.kind === `tavern_table` ? (r4 = n4?.ready ? n4.props.crate : m2.tavernTable) : t4.kind === `fountain` ? (r4 = m2.fountain) : t4.kind === `banquet_table` ? (r4 = m2.banquetTable) : t4.kind === `high_table` ? (r4 = m2.highTable) : t4.kind === `armor_stand` ? (r4 = m2.armorStand) : t4.kind === `bookshelf_prop` ? (r4 = m2.bookshelfProp) : t4.kind === `cauldron` ? (r4 = m2.cauldron) : t4.kind === `herb_bed` ? (r4 = m2.herbBed) : t4.kind === `infirmary_bed` ? (r4 = m2.infirmaryBed) : t4.kind === `telescope` ? (r4 = m2.telescope) : t4.kind === `crystal_table` ? (r4 = m2.crystalTable) : t4.kind === `bell_monument` ? (r4 = m2.bellMonument) : t4.kind === `boat` ? (r4 = m2.boat) : t4.kind === `music_harp` ? (r4 = m2.musicHarp) : t4.kind === `broom_rack` ? (r4 = m2.broomRack) : t4.kind === `floating_candles` ? (r4 = m2.floatingCandles) : t4.kind === `trophy_case` ? (r4 = m2.trophyCase) : t4.kind === `armchair_set` ? (r4 = m2.armchairSet) : t4.kind === `potions_rack` ? (r4 = m2.potionsRack) : t4.kind === `portrait_easel` ? (r4 = m2.portraitEasel) : t4.kind === `fireplace_hearth` && (r4 = m2.fireplaceHearth);
         let zkK = t4.kind === `rock` && globalThis.zkRT && globalThis.zkRT.includes(r4) ? 0.6 : 1, i3 = Math.max(4, p3 * zkK), a3 = Math.max(4, Math.floor(r4.width / r4.height * i3)), l3 = Math.floor(c3 - a3 / 2), f4 = u3 - i3, h3 = l3 + a3;
         if (h3 < -10 || l3 >= 490) continue;
         if (this.offCtx.save(), this.offCtx.imageSmoothingEnabled = false, this.offCtx.globalAlpha = 1, t4.kind === `tall_grass` || t4.kind === `purple_flowers` || t4.kind === `yellow_flowers` || t4.kind === `bush`) {
@@ -12067,7 +15636,7 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
           for (let s3 = t5; s3 < n5; s3++) {
             if (o3 >= g2[e4 * 480 + s3]) continue;
             let t6 = (s3 - l3) / a3, n6 = Math.min(r4.width - 1, Math.max(0, Math.floor(t6 * r4.width))), zz = 1;
-            while (s3 + zz < n6 && o3 < g2[e4 * 480 + s3 + zz]) {
+            while (s3 + zz < n5 && o3 < g2[e4 * 480 + s3 + zz]) {
               let t22 = (s3 + zz - l3) / a3;
               if (Math.min(r4.width - 1, Math.max(0, Math.floor(t22 * r4.width))) !== n6) break;
               zz++;
@@ -12183,17 +15752,55 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
     }
   }
   renderDungeon(e2, t2, n2, r2, i2, a2, o2, s2, c2, l2, u2) {
-    let d2 = ra(), f2 = this.buf32, p2 = Math.cos(i2.angle), m2 = Math.sin(i2.angle), h2 = 0.66, g2 = -m2 * h2, _2 = p2 * h2, { camX: v2, camY: y2, camDist: b2 } = this.computeCameraPose(r2, i2, p2, m2, false), x2 = i2.cameraMode === `third` && b2 > 0.35, S2 = i2.sneaking ? -26 : 0, C2 = x2 ? Math.sin(i2.bobPhase) * 1.5 : Math.sin(i2.bobPhase) * 4.5, w2 = Math.floor(135 + i2.pitch + S2 + C2 + i2.jumpZ * 32), T2 = 0.92 + Math.sin(s2 * 8.3) * 0.04 + Math.sin(s2 * 14.7) * 0.03, E2 = 0.45 + i2.torchFuel / 100 * 0.65, D2 = (x2 ? 8.6 : 7.2) * T2 * E2, O2 = oa[r2.theme] || oa.catacomb, k2 = Math.min(0.22, (r2.depth - 1) * 0.05);
+    let d2 = ra(), mProp = ia(), f2 = this.buf32, p2 = Math.cos(i2.angle), m2 = Math.sin(i2.angle), h2 = 0.66, g2 = -m2 * h2, _2 = p2 * h2, { camX: v2, camY: y2, camDist: b2 } = this.computeCameraPose(r2, i2, p2, m2, false), x2 = i2.cameraMode === `third` && b2 > 0.35, S2 = i2.sneaking ? -26 : 0, C2 = 0, w2 = Math.floor(135 + i2.pitch + S2 + C2 + i2.jumpZ * 32), T2 = 0.92 + Math.sin(s2 * 8.3) * 0.04 + Math.sin(s2 * 14.7) * 0.03, E2 = 0.45 + i2.torchFuel / 100 * 0.65;
+    let isCas = !!r2.isCastle, cLvl = r2.castleLevel || 1;
+    let ceilScale = isCas ? (cLvl === 1 ? 1.68 : cLvl === 3 ? 2.15 : 2.45) : 1.0;
+    let D2 = isCas ? (cLvl === 1 ? 26 : 36) : (x2 ? 8.6 : 7.2) * T2 * E2;
+    let O2 = isCas ? (cLvl === 1 ? { fogR: 32, fogG: 26, fogB: 22, fogDensity: 0.16, mistCss: `42, 34, 28`, moteColor: `#f5e2b8`, emberColor: `#ffd275` } : cLvl === 3 ? { fogR: 96, fogG: 88, fogB: 76, fogDensity: 0.07, mistCss: `120, 110, 96`, moteColor: `#fff2cc`, emberColor: `#ffd275` } : { fogR: 40, fogG: 50, fogB: 82, fogDensity: 0.06, mistCss: `56, 68, 108`, moteColor: `#dceaff`, emberColor: `#ffe694` }) : (oa[r2.theme] || oa.catacomb);
+    let k2 = isCas ? 0.02 : Math.min(0.22, (r2.depth - 1) * 0.05);
+    let ca = d2.castleAssets, flPals = [d2.floor, ca.castleMarble, ca.carpetRed, ca.carpetGreen, ca.carpetBlue, ca.carpetGold, d2.woodFloor, d2.plainsGrass, ca.waterFloor], cePals = [d2.ceiling, ca.enchantedCeiling, ca.stoneAshlar, d2.woodFloor];
+    let flMap = r2.floorKindMap, ceMap = r2.ceilKindMap, mW = r2.width;
     for (let e3 = 0; e3 < 270; e3++) {
-      let t3 = e3 >= w2, n3 = e3 * 480, r3 = t3 ? e3 - w2 : w2 - e3, i3 = r3 === 0 ? 99 : 135 / r3, a3 = Math.max(0.06, Math.min(1, 1 - i3 / D2)), o3 = Math.min(0.95, Math.min(1, i3 / D2) ** 1.35 * O2.fogDensity + k2 * 0.4), c3 = p2 - g2, l3 = m2 - _2, u3 = p2 + g2, h3 = m2 + _2, b3 = i3 * (u3 - c3) / 480, x3 = i3 * (h3 - l3) / 480, S3 = v2 + i3 * c3, C3 = y2 + i3 * l3, T3 = t3 ? d2.floor : d2.ceiling;
+      let t3 = e3 >= w2, n3 = e3 * 480, r3 = t3 ? e3 - w2 : w2 - e3;
+      let planeH = t3 ? 135 : 270 * (ceilScale - 0.5);
+      let i3 = r3 === 0 ? 99 : planeH / r3;
+      let ambBase = isCas ? (cLvl === 1 ? 1.02 : 1.12) : 1.0;
+      let a3 = isCas ? Math.max(0.46, Math.min(ambBase, ambBase - i3 / (D2 * 2.1))) : Math.max(0.06, Math.min(1, 1 - i3 / D2));
+      let o3 = Math.min(0.88, Math.min(1, i3 / D2) ** 1.35 * O2.fogDensity + k2 * 0.4), c3 = p2 - g2, l3 = m2 - _2, u3 = p2 + g2, h3 = m2 + _2, b3 = i3 * (u3 - c3) / 480, x3 = i3 * (h3 - l3) / 480, S3 = v2 + i3 * c3, C3 = y2 + i3 * l3;
       for (let e4 = 0; e4 < 480; e4++) {
-        let r4 = S3 * J & 63, c4 = C3 * J & 63, l4 = o3;
-        if (t3 && i3 > 1.4) {
+        let r4 = S3 * J & 63, c4 = C3 * J & 63, l4 = o3, T3 = t3 ? d2.floor : d2.ceiling, aLoc = a3, isWaterFl = false;
+        if (isCas && flMap && ceMap) {
+          let gx = S3 | 0, gy = C3 | 0;
+          if (gx >= 0 && gx < mW && gy >= 0 && gy < r2.height) {
+            let idx = gy * mW + gx;
+            if (t3) {
+              let fk = flMap[idx];
+              if (fk === 8) {
+                isWaterFl = true;
+                let wShift = Math.floor(Math.sin(s2 * 2.4 + S3 * 1.4) * 3);
+                T3 = ca.waterFloor;
+                r4 = (r4 + wShift) & 63;
+                c4 = (c4 + Math.floor(s2 * 6)) & 63;
+              } else T3 = flPals[fk] || d2.floor;
+            } else {
+              let ck = ceMap[idx];
+              T3 = cePals[ck] || d2.ceiling;
+              if (ck === 1) aLoc = Math.max(0.92, a3);
+            }
+          }
+        }
+        if (t3 && i3 > 1.4 && !isCas) {
           let e5 = Math.sin(S3 * 1.15 + s2 * 0.42) * Math.cos(C3 * 1.15 - s2 * 0.34);
           e5 > 0 && (l4 = Math.min(0.96, l4 + e5 * 0.18));
         }
         S3 += b3, C3 += x3;
-        let u4 = T3[c4 * J + r4], d3 = (u4 & 255) * a3, p3 = (u4 >> 8 & 255) * a3, m3 = (u4 >> 16 & 255) * a3, h4 = 1 - l4, g3 = d3 * h4 + O2.fogR * l4 | 0, _3 = p3 * h4 + O2.fogG * l4 | 0, v3 = m3 * h4 + O2.fogB * l4 | 0;
+        let u4 = T3[c4 * J + r4], d3 = (u4 & 255) * aLoc, p3 = (u4 >> 8 & 255) * aLoc, m3 = (u4 >> 16 & 255) * aLoc, h4 = 1 - l4, g3 = d3 * h4 + O2.fogR * l4 | 0, _3 = p3 * h4 + O2.fogG * l4 | 0, v3 = m3 * h4 + O2.fogB * l4 | 0;
+        if (isWaterFl) {
+          let rip = Math.sin(S3 * 2.6 + s2 * 3.8) * 10;
+          g3 = Math.max(0, Math.min(255, g3 + rip * 0.4 | 0));
+          _3 = Math.max(0, Math.min(255, _3 + rip * 0.8 | 0));
+          v3 = Math.max(0, Math.min(255, v3 + rip * 1.1 | 0));
+        }
         f2[n3 + e4] = 255 << 24 | v3 << 16 | _3 << 8 | g3;
       }
     }
@@ -12203,7 +15810,7 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
       let x3 = false, S3 = 0, C3 = 1, T3 = 0;
       for (; !x3 && T3 < 48; ) {
         if (T3++, h3 < b3 ? (h3 += s3, a3 += l3, S3 = 0) : (b3 += c3, o3 += u3, S3 = 1), a3 < 0 || o3 < 0 || a3 >= r2.width || o3 >= r2.height) {
-          x3 = true, C3 = 1;
+          x3 = true, C3 = isCas ? 31 : 1;
           break;
         }
         let e4 = vi(r2, a3, o3);
@@ -12214,21 +15821,93 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
       }
       let E3 = S3 === 0 ? Math.max(0.1, h3 - s3) : Math.max(0.1, b3 - c3);
       this.zBuffer[e3] = E3;
-      let A3 = Math.floor(270 / E3), j3 = Math.floor(-A3 / 2 + w2), M2 = Math.floor(A3 / 2 + w2), ee2 = Math.max(0, j3), N2 = Math.min(269, M2), P2 = S3 === 0 ? y2 + E3 * i3 : v2 + E3 * n3;
-      if (P2 -= Math.floor(P2), C3 === 4 || C3 === 5) {
-        let e4 = r2.openDoors[`${a3},${o3}`] ?? 0;
-        P2 = (P2 + e4) % 1;
-      }
+      let j3 = Math.floor(w2 - (270 * (ceilScale - 0.5)) / E3);
+      let M2 = Math.floor(w2 + 135 / E3);
+      let A3 = Math.max(1, M2 - j3), ee2 = Math.max(0, j3), N2 = Math.min(269, M2), P2 = S3 === 0 ? y2 + E3 * i3 : v2 + E3 * n3;
+      P2 -= Math.floor(P2);
       let te2 = Math.floor(P2 * J);
       S3 === 0 && n3 > 0 && (te2 = J - te2 - 1), S3 === 1 && i3 < 0 && (te2 = J - te2 - 1), te2 = Math.max(0, Math.min(63, te2));
-      let ne2 = d2.walls[C3] || d2.walls[1], F2 = Math.max(0.06, Math.min(1, 1 - E3 / D2));
-      S3 === 1 && (F2 *= 0.84);
-      let re2 = Math.min(0.95, Math.min(1, E3 / D2) ** 1.35 * O2.fogDensity + k2 * 0.35), ie2 = 1 - re2, ae2 = J / Math.max(1, A3), oe2 = (ee2 - w2 + A3 / 2) * ae2;
+      let ne2 = d2.walls[C3] || d2.walls[1];
+      let ambW = isCas ? (cLvl === 1 ? 1.02 : 1.12) : 1.0;
+      let F2 = isCas ? Math.max(0.46, Math.min(ambW, ambW - E3 / (D2 * 2.1))) : Math.max(0.06, Math.min(1, 1 - E3 / D2));
+      S3 === 1 && (F2 *= 0.85);
+      let re2 = Math.min(0.88, Math.min(1, E3 / D2) ** 1.35 * O2.fogDensity + k2 * 0.35), ie2 = 1 - re2;
+      if (isCas && (C3 === 7 || C3 === 8)) {
+        let isUpStair = C3 === 7;
+        let stairSteps = 8, stepDepth = 1.0 / stairSteps;
+        let curD = E3;
+        for (let stp = 0; stp < stairSteps; stp++) {
+          let tStep = E3 + (stp + 0.5) * stepDepth * 1.05;
+          let zBotS = (stp / stairSteps) * (isUpStair ? 0.92 : 0.72);
+          let zTopS = ((stp + 1) / stairSteps) * (isUpStair ? 0.96 : 0.76);
+          let rStTop = Math.max(ee2, Math.floor(w2 - 270 * (zTopS - 0.5) / tStep));
+          let rStBot = Math.min(N2, Math.floor(w2 - 270 * (zBotS - 0.5) / tStep));
+          if (rStBot >= rStTop) {
+            let stFog = Math.min(0.82, Math.min(1, tStep / D2) ** 1.35 * O2.fogDensity), invStF = 1 - stFog;
+            let stShade = Math.max(0.55, F2 * (0.86 + (stp / stairSteps) * 0.24));
+            for (let t4 = rStTop; t4 <= rStBot; t4++) {
+              let pxS = ca.stairStone[(Math.floor((stp * 8 + ((t4 - rStTop) * 4))) & 63) * 64 + te2];
+              let sr = (pxS & 255) * stShade * (isUpStair ? 1.08 : 0.92);
+              let sg = (pxS >> 8 & 255) * stShade * (isUpStair ? 1.05 : 0.92);
+              let sb = (pxS >> 16 & 255) * stShade * (isUpStair ? 0.98 : 1.02);
+              f2[t4 * 480 + e3] = 255 << 24 | (Math.min(255, sb * invStF + O2.fogB * stFog) | 0) << 16 | (Math.min(255, sg * invStF + O2.fogG * stFog) | 0) << 8 | (Math.min(255, sr * invStF + O2.fogR * stFog) | 0);
+            }
+          }
+          curD = tStep;
+        }
+        let rBackTop = Math.max(ee2, Math.floor(w2 - 270 * (ceilScale - 0.5) / (E3 + 0.95)));
+        let rArchLim = Math.min(N2, Math.floor(w2 - 270 * (0.48 - 0.5) / E3));
+        for (let t4 = ee2; t4 <= rArchLim; t4++) {
+          let hFrac = ((M2 - t4) / A3) * ceilScale;
+          let archDx = Math.abs(te2 - 32);
+          let archOpen = hFrac < (isUpStair ? 1.15 : 0.95) - (archDx * archDx) / 360;
+          if (archOpen && t4 >= rBackTop) {
+            let glowR = isUpStair ? 196 : 108, glowG = isUpStair ? 164 : 138, glowB = isUpStair ? 104 : 182;
+            let glowFade = Math.max(0.25, 1 - hFrac / ceilScale);
+            let sr = glowR * glowFade, sg = glowG * glowFade, sb = glowB * glowFade;
+            f2[t4 * 480 + e3] = 255 << 24 | (Math.min(255, sb * ie2 + O2.fogB * re2) | 0) << 16 | (Math.min(255, sg * ie2 + O2.fogG * re2) | 0) << 8 | (Math.min(255, sr * ie2 + O2.fogR * re2) | 0);
+          } else {
+            let n4 = (63 - (Math.floor(hFrac * 64) & 63)) & 63;
+            let r3 = ca.stoneAshlar[n4 * J + te2];
+            let i4 = (r3 & 255) * F2, a4 = (r3 >> 8 & 255) * F2, o4 = (r3 >> 16 & 255) * F2;
+            f2[t4 * 480 + e3] = 255 << 24 | (Math.min(255, o4 * ie2 + O2.fogB * re2) | 0) << 16 | (Math.min(255, a4 * ie2 + O2.fogG * re2) | 0) << 8 | (Math.min(255, i4 * ie2 + O2.fogR * re2) | 0);
+          }
+        }
+        continue;
+      }
+      let isSlytherinWin = isCas && cLvl === 1 && C3 === 20 && a3 <= 10;
+      let upperWinTex = d2.walls[20];
+      let ae2 = (J * ceilScale) / Math.max(1, A3), oe2 = isCas ? 0 : (ee2 - w2 + A3 / 2) * ae2;
       for (let t4 = ee2; t4 <= N2; t4++) {
-        let n4 = oe2 & 63;
-        oe2 += ae2;
-        let r3 = ne2[n4 * J + te2], i4 = (r3 & 255) * F2, a4 = (r3 >> 8 & 255) * F2, o4 = (r3 >> 16 & 255) * F2, s4 = i4 * ie2 + O2.fogR * re2 | 0, c4 = a4 * ie2 + O2.fogG * re2 | 0, l4 = o4 * ie2 + O2.fogB * re2 | 0;
-        f2[t4 * 480 + e3] = 255 << 24 | l4 << 16 | c4 << 8 | s4;
+        let hFrac = isCas ? ((M2 - t4) / A3) * ceilScale : 0;
+        let texSrc = ne2, n4;
+        if (isCas) {
+          if (hFrac <= 1.0) {
+            n4 = Math.max(0, Math.min(63, Math.floor((1 - hFrac) * 64)));
+          } else {
+            let upperF = hFrac - Math.floor(hFrac);
+            n4 = Math.max(0, Math.min(63, Math.floor((1 - upperF) * 64)));
+            if ((C3 === 20 || C3 === 30) && hFrac > 1.06) texSrc = C3 === 30 ? d2.walls[30] : upperWinTex;
+            else texSrc = ca.stoneAshlar;
+          }
+        } else {
+          n4 = oe2 & 63;
+          oe2 += ae2;
+        }
+        let r3 = texSrc[n4 * J + te2], pr = r3 & 255, pg = r3 >> 8 & 255, pb = r3 >> 16 & 255;
+        if (isCas && hFrac > 0.99 && hFrac < 1.03) { pr = 27; pg = 25; pb = 29; }
+        else if (isCas && hFrac >= 1.03 && hFrac < 1.07) { pr = Math.min(255, pr * 1.25); pg = Math.min(255, pg * 1.22); pb = Math.min(255, pb * 1.18); }
+        let wBoost = F2;
+        if (isCas && (C3 === 20 || (C3 === 30 && hFrac > 1.06)) && (pr > 175 || pb > 180)) {
+          if (isSlytherinWin) {
+            pr = 74; pg = 196; pb = 172;
+            wBoost = 1.12;
+          } else {
+            wBoost = cLvl >= 3 ? 1.26 : 1.15;
+          }
+        }
+        let i4 = pr * wBoost, a4 = pg * wBoost, o4 = pb * wBoost, s4 = i4 * ie2 + O2.fogR * re2 | 0, c4 = a4 * ie2 + O2.fogG * re2 | 0, l4 = o4 * ie2 + O2.fogB * re2 | 0;
+        f2[t4 * 480 + e3] = 255 << 24 | Math.min(255, l4) << 16 | Math.min(255, c4) << 8 | Math.min(255, s4);
       }
     }
     try {
@@ -12277,6 +15956,14 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
       let t3 = e3.x - v2, n3 = e3.y - y2;
       if (e3.archetype === `dragon` && t3 * t3 + n3 * n3 > 100) continue;
       A2.push({ x: e3.x, y: e3.y, z: 0, distSq: e3.archetype === `dragon` ? 0.05 : t3 * t3 + n3 * n3, kind: `enemy`, scale: e3.archetype === `dragon` ? 3.6 : e3.isBoss ? 1.45 : 1.25, data: e3 });
+    }
+    if (r2.worldProps) for (let e3 of r2.worldProps) {
+      let t3 = e3.x - v2, n3 = e3.y - y2;
+      A2.push({ x: e3.x, y: e3.y, z: 0, distSq: t3 * t3 + n3 * n3, kind: `worldProp`, scale: e3.scale || 0.72, data: e3 });
+    }
+    if (r2.craftingStations) for (let e3 of r2.craftingStations) {
+      let t3 = e3.x - v2, n3 = e3.y - y2;
+      A2.push({ x: e3.x, y: e3.y, z: 0, distSq: t3 * t3 + n3 * n3, kind: `station`, scale: 0.78, data: e3 });
     }
     for (let e3 of r2.chests) {
       let t3 = e3.x - v2, n3 = e3.y - y2;
@@ -12342,6 +16029,25 @@ var oa = { city: { fogR: 138, fogG: 152, fogB: 168, fogDensity: 0.38, mistCss: `
         if (this.offCtx.restore(), !n4 && o3 < 4.5 && c3 >= 0 && c3 < 480 && o3 < this.zBuffer[c3]) {
           let n5 = Math.min(48, Math.max(22, x3)), r5 = Math.floor(c3 - n5 / 2), i4 = Math.max(6, S3 - 7);
           e3.kind === `enemy` ? (this.offCtx.fillStyle = `rgba(14, 10, 8, 0.78)`, this.offCtx.fillRect(r5 - 1, i4 - 1, n5 + 2, 4), this.offCtx.fillStyle = t4.isBoss ? `#e8b968` : `#c43e33`, this.offCtx.fillRect(r5, i4, Math.floor(n5 * Math.max(0, t4.hp / t4.maxHp)), 2)) : e3.kind === `npc` && (this.offCtx.fillStyle = `rgba(232, 185, 104, 0.85)`, this.offCtx.fillRect(c3 - 1, i4, 3, 3));
+        }
+      } else if (e3.kind === `worldProp` || e3.kind === `station`) {
+        let pImg = mProp.tavernTable;
+        if (e3.kind === `station`) {
+          pImg = e3.data.kind === `forge` ? mProp.forge : mProp.alchemy;
+        } else {
+          let k = e3.data.kind;
+          pImg = k === `fountain` ? mProp.fountain : k === `banquet_table` ? mProp.banquetTable : k === `high_table` ? mProp.highTable : k === `armor_stand` ? mProp.armorStand : k === `bookshelf_prop` ? mProp.bookshelfProp : k === `cauldron` ? mProp.cauldron : k === `herb_bed` ? mProp.herbBed : k === `infirmary_bed` ? mProp.infirmaryBed : k === `telescope` ? mProp.telescope : k === `crystal_table` ? mProp.crystalTable : k === `bell_monument` ? mProp.bellMonument : k === `boat` ? mProp.boat : k === `music_harp` ? mProp.musicHarp : k === `broom_rack` ? mProp.broomRack : k === `floating_candles` ? mProp.floatingCandles : k === `trophy_case` ? mProp.trophyCase : k === `armchair_set` ? mProp.armchairSet : k === `potions_rack` ? mProp.potionsRack : k === `portrait_easel` ? mProp.portraitEasel : k === `fireplace_hearth` ? mProp.fireplaceHearth : mProp.tavernTable;
+        }
+        let ph = Math.max(6, d3), pw = Math.max(6, Math.floor(pImg.width / pImg.height * ph)), sx = Math.floor(c3 - pw / 2), sy = f3 - ph;
+        let x0 = Math.max(0, sx), x1 = Math.min(479, sx + pw);
+        if (x0 < x1) {
+          this.offCtx.save(); this.offCtx.imageSmoothingEnabled = false;
+          for (let px = x0; px < x1; px++) {
+            if (o3 >= this.zBuffer[px]) continue;
+            let uP = Math.min(pImg.width - 1, Math.max(0, Math.floor(((px - sx) / pw) * pImg.width)));
+            this.offCtx.drawImage(pImg, uP, 0, 1, pImg.height, px, sy, 1, ph);
+          }
+          this.offCtx.restore();
         }
       } else if (e3.kind === `chest`) {
         let t4 = e3.data, n4 = Hi(), r4 = Math.max(8, Math.floor(d3 * 1.05)), i3 = Math.max(8, d3), a3 = Math.floor(c3 - r4 / 2), s3 = f3 - i3;
@@ -12465,7 +16171,7 @@ function fa(e2) {
 function pa() {
   let [e2, t2] = (0, C.useState)(null), [n2, r2] = (0, C.useState)(`TITLE_MENU`), [i2, a2] = (0, C.useState)(false), [o2, s2] = (0, C.useState)(() => $e(`Sir Kaelen`, `knight`)), [c2, l2] = (0, C.useState)(() => _i(0).floor), [u2, d2] = (0, C.useState)(10.5), [f2, p2] = (0, C.useState)(`clear`), [m2, h2] = (0, C.useState)(`alchemy`), [g2, _2] = (0, C.useState)([]), [v2, y2] = (0, C.useState)([]), [b2, x2] = (0, C.useState)(null), [S2, w2] = (0, C.useState)(``), [T2, E2] = (0, C.useState)(`stats`), [D2, k2] = (0, C.useState)([]), [A2, j2] = (0, C.useState)({ deepestFloor: 0, enemiesSlain: 0, questsCompleted: 0 }), [ee2, N2] = (0, C.useState)(() => typeof window > `u` ? false : window.matchMedia(`(pointer: coarse)`).matches || window.innerWidth < 1024), [ne2, re2] = (0, C.useState)(false), ie2 = (0, C.useRef)(null), ae2 = (0, C.useRef)(null), se2 = (0, C.useRef)(null), I2 = (0, C.useRef)(o2), L2 = (0, C.useRef)(null), ce2 = (0, C.useRef)(/* @__PURE__ */ new Map()), le2 = (0, C.useRef)(null), ue2 = (0, C.useRef)(`1,1`), R2 = (0, C.useRef)(`daggerford`), me2 = (0, C.useRef)({}), he2 = (0, C.useRef)(0), ve2 = (0, C.useRef)(10.5), xe2 = (0, C.useRef)(`clear`), Se2 = (0, C.useRef)(52), Ce2 = (0, C.useRef)(false), Te2 = (0, C.useRef)(0), Ae2 = (0, C.useRef)([]), je2 = (0, C.useRef)([]), Ne2 = (0, C.useRef)([]), Pe2 = (0, C.useRef)({}), Fe2 = (0, C.useRef)({ forward: 0, strafe: 0 }), Ie2 = (0, C.useRef)(false), z2 = (0, C.useRef)({ active: false, heavy: false, progress: 0 }), Re2 = (0, C.useRef)(0), ze2 = (0, C.useRef)(0), Be2 = (0, C.useRef)(1), He2 = (0, C.useRef)(n2), Ue2 = (0, C.useRef)({ active: false, pointerId: null, lastX: 0, lastY: 0, moved: false }), We2 = (0, C.useRef)(0), zkLastRoomIdRef = (0, C.useRef)(null);
   (0, C.useEffect)(() => {
-    He2.current = n2, n2 !== `PLAYING` && (Pe2.current = {}, Fe2.current = { forward: 0, strafe: 0 }, Ie2.current = false, Ue2.current.active = false, Ue2.current.pointerId = null);
+    He2.current = n2, n2 === `INVENTORY` && document.pointerLockElement && document.exitPointerLock(), n2 !== `PLAYING` && n2 !== `INVENTORY` && (Pe2.current = {}, Fe2.current = { forward: 0, strafe: 0 }, Ie2.current = false, Ue2.current.active = false, Ue2.current.pointerId = null);
   }, [n2]), (0, C.useEffect)(() => {
     Ae2.current = g2;
   }, [g2]), (0, C.useEffect)(() => {
@@ -12500,19 +16206,24 @@ function pa() {
         me2.current[0] = t5.floor, ue2.current = t5.currentChunk.key, R2.current = t5.currentChunk.kingdomId, n3.kingdomId = t5.currentChunk.kingdomId;
       }
       let o3 = me2.current[0];
-      he2.current = 0, le2.current = null, zkLastRoomIdRef.current = null, n3.x = r4, n3.y = i4, n3.angle = a4, n3.z = wi(o3, r4, i4), n3.diving = false, n3.inWater = false, je2.current = [], Ne2.current = [], qe2(o3, n3.x, n3.y), l2({ ...o3 }), V2(`Voc\xEA retornou \xE0 superf\xEDcie de ${o3.name}.`, `quest`);
+      he2.current = 0, le2.current = null, zkLastRoomIdRef.current = null, n3.x = r4, n3.y = i4, n3.angle = a4, n3.z = wi(o3, r4, i4), n3.diving = false, n3.inWater = false, je2.current = [], Ne2.current = [], qe2(o3, n3.x, n3.y), l2({ ...o3 }), V2(`Voc\xEA retornou a ${o3.name}.`, `quest`);
       return;
     }
+    let prevDepth = he2.current, targetLevel = e3;
     if (he2.current === 0) {
       let e4 = me2.current[0], r4 = t3 ? t3.tx + 0.5 : n3.x, i4 = t3 ? t3.ty + 0.5 : n3.y, a4 = e4.portals?.find((e5) => Math.hypot(e5.x + 0.5 - r4, e5.y + 0.5 - i4) < 2.6), o3 = a4?.kingdomId ?? e4.kingdomId ?? `daggerford`;
-      le2.current = { portalId: a4?.id ?? `daggerford_catacombs`, portalName: a4?.name ?? `Catacumbas de Daggerford`, theme: a4?.theme ?? Le[o3].dungeonTheme, kingdomId: o3, entryX: n3.x, entryY: n3.y, entryAngle: n3.angle };
+      let isCasPortal = a4?.theme === `castle`;
+      if (isCasPortal && a4?.castleLevel) targetLevel = a4.castleLevel;
+      le2.current = { portalId: isCasPortal ? `hogwarts_castle` : (a4?.id ?? `daggerford_catacombs`), portalName: isCasPortal ? `Castelo de Hogwarts` : (a4?.name ?? `Catacumbas de Daggerford`), theme: a4?.theme ?? Le[o3].dungeonTheme, kingdomId: o3, isCastle: isCasPortal, entryX: n3.x, entryY: n3.y, entryAngle: n3.angle };
     }
-    let r3 = le2.current, i3 = `${r3?.portalId ?? `daggerford_catacombs`}_d${e3}`, a3 = ce2.current.get(i3);
+    let r3 = le2.current, i3 = `${r3?.portalId ?? `daggerford_catacombs`}_d${targetLevel}`, a3 = ce2.current.get(i3);
     if (!a3) {
-      let t4 = _i(e3, Ae2.current, { portalName: r3?.portalName, theme: r3?.theme, kingdomId: r3?.kingdomId });
+      let t4 = _i(targetLevel, Ae2.current, { portalName: r3?.portalName, theme: r3?.theme, kingdomId: r3?.kingdomId, isCastle: r3?.isCastle });
       a3 = t4.floor, ce2.current.set(i3, a3), t4.newQuests.length > 0 && _2((e4) => [...e4, ...t4.newQuests]);
     }
-    me2.current[e3] = a3, he2.current = e3, zkLastRoomIdRef.current = null, n3.x = a3.spawnX, n3.y = a3.spawnY, n3.z = 0, n3.diving = false, n3.inWater = false, n3.angle = a3.spawnAngle, je2.current = [], Ne2.current = [], qe2(a3, n3.x, n3.y), l2({ ...a3 }), j2((t4) => ({ ...t4, deepestFloor: Math.max(t4.deepestFloor, e3) })), V2(`Voc\xEA chegou a ${a3.name}.`, `quest`);
+    let sx = a3.isCastle && prevDepth > targetLevel && a3.returnFromAboveX !== void 0 ? a3.returnFromAboveX : a3.spawnX;
+    let sy = a3.isCastle && prevDepth > targetLevel && a3.returnFromAboveY !== void 0 ? a3.returnFromAboveY : a3.spawnY;
+    me2.current[targetLevel] = a3, he2.current = targetLevel, zkLastRoomIdRef.current = null, n3.x = sx, n3.y = sy, n3.z = 0, n3.diving = false, n3.inWater = false, n3.angle = a3.spawnAngle, je2.current = [], Ne2.current = [], qe2(a3, n3.x, n3.y), l2({ ...a3 }), j2((t4) => ({ ...t4, deepestFloor: Math.max(t4.deepestFloor, targetLevel) })), V2(`Voc\xEA chegou a ${a3.name}.`, `quest`);
   }, [V2, qe2]), Ze2 = (0, C.useCallback)((e3) => {
     let t3 = I2.current;
     for (t3.xp += e3; t3.xp >= t3.xpNext; ) t3.xp -= t3.xpNext, t3.level += 1, t3.xpNext = Math.round(t3.xpNext * 1.35), t3.maxHp += 15, t3.hp = t3.maxHp, t3.maxMp += 10, t3.mp = t3.maxMp, t3.maxStamina += 10, t3.stamina = t3.maxStamina, t3.attributes.strength += 2, t3.attributes.agility += 2, t3.attributes.intelligence += 2, U.playChime(), V2(`N\xEDvel ${t3.level} alcan\xE7ado! Atributos e reservas aumentaram.`, `quest`);
@@ -12577,7 +16288,7 @@ function pa() {
       }
     } else {
       let n4 = Math.floor(t3.x + s3 * 1.15), r4 = Math.floor(t3.y + c3 * 1.15);
-      vi(a3, n4, r4) === 5 && e3 && (yi(a3, n4, r4, 4, a3.depth === 0 ? L2.current : null), a3.openDoors[`${n4},${r4}`] = 1, U.playDoor(), V2(`Voc\xEA arrombou a porta trancada com um golpe pesado!`, `combat`));
+      vi(a3, n4, r4) === 5 && e3 && (yi(a3, n4, r4, 4, a3.depth === 0 ? L2.current : null), a3.depth > 0 && (a3.openDoors[`${n4},${r4}`] = 1), U.playDoor(), V2(`Voc\xEA arrombou a porta trancada com um golpe pesado!`, `combat`));
     }
   }, [Ze2, V2, Ge2]), tt2 = (0, C.useCallback)((e3) => {
     let t3 = I2.current;
@@ -12817,16 +16528,46 @@ function pa() {
     n3.inventory = n3.inventory.filter((e4) => e4.qty > 0);
     let a3 = r3.enchantments ? [...r3.enchantments] : [];
     t3.bonusDamage ? a3.push({ id: t3.id, name: t3.name, bonusDesc: t3.statBonus, stat: `damage`, bonus: t3.bonusDamage }) : t3.bonusArmor ? a3.push({ id: t3.id, name: t3.name, bonusDesc: t3.statBonus, stat: `armor`, bonus: t3.bonusArmor }) : t3.bonusMaxMp && a3.push({ id: t3.id, name: t3.name, bonusDesc: t3.statBonus, stat: `maxMp`, bonus: t3.bonusMaxMp }), t3.bonusMaxHp && (n3.maxHp += t3.bonusMaxHp, n3.hp = Math.min(n3.maxHp, n3.hp + t3.bonusMaxHp), a3.push({ id: `${t3.id}_hp`, name: t3.name, bonusDesc: `+${t3.bonusMaxHp} Vida M\xE1x.`, stat: `maxHp`, bonus: t3.bonusMaxHp })), t3.bonusMaxMp && (n3.maxMp += t3.bonusMaxMp, n3.mp = Math.min(n3.maxMp, n3.mp + t3.bonusMaxMp)), t3.bonusRegen && a3.push({ id: `${t3.id}_regen`, name: t3.name, bonusDesc: `+${t3.bonusRegen} Regen MP/s`, stat: `regenMp`, bonus: t3.bonusRegen }), r3.enchantments = a3, U.playChime(), s2({ ...n3 }), V2(`${r3.name} foi imbu\xEDdo com ${t3.name} (${t3.statBonus})!`, `quest`);
-  }, [V2]), dt2 = (0, C.useCallback)(() => {
+  }, [V2]), zkFindDoor = (0, C.useCallback)((fl, pl) => {
+    if (!fl || !pl) return null;
+    let cs = Math.cos(pl.angle), sn = Math.sin(pl.angle);
+    for (let d of [0.45, 0.75, 1.05, 1.35, 1.65]) {
+      let tx = Math.floor(pl.x + cs * d), ty = Math.floor(pl.y + sn * d), tile = vi(fl, tx, ty);
+      if (tile === 4 || tile === 5 || tile === 6 || tile === 7 || tile === 8) {
+        let iq = fl.depth === 0 ? fl.interiors?.find((q) => q.doorX === tx && q.doorY === ty) : null;
+        let rm = fl.rooms?.find((q) => q.doorX === tx && q.doorY === ty);
+        let label = iq?.label || rm?.label || ``;
+        return { tx, ty, tile, dist: d, iq, rm, label };
+      }
+      if (tile !== 0) break;
+    }
+    let px0 = Math.floor(pl.x), py0 = Math.floor(pl.y), bestStair = null, bestD = 1.38;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      let tx = px0 + dx, ty = py0 + dy, tile = vi(fl, tx, ty);
+      if (tile === 7 || tile === 8) {
+        let d = Math.hypot(tx + 0.5 - pl.x, ty + 0.5 - pl.y);
+        if (d < bestD) { bestD = d; bestStair = { tx, ty, tile, dist: d, iq: null, rm: null, label: `` }; }
+      }
+    }
+    return bestStair;
+  }, []), dt2 = (0, C.useCallback)(() => {
     let e3 = I2.current, t3 = me2.current[he2.current];
     if (!t3 || e3.hp <= 0) return;
+    let cs = Math.cos(e3.angle), sn = Math.sin(e3.angle);
+    let doorHit = zkFindDoor(t3, e3);
+    let blocksDoor = (ox, oy, dist) => {
+      if (!doorHit) return true;
+      let dx = ox - e3.x, dy = oy - e3.y, d = Math.max(0.01, dist);
+      let dot = (dx * cs + dy * sn) / d;
+      return dot > 0.72 && dist < doorHit.dist;
+    };
     let n3 = null, i3 = 2;
     for (let r3 of t3.npcs) {
       if (r3.dead || r3.hostile) continue;
       let t4 = Math.hypot(r3.x - e3.x, r3.y - e3.y);
       t4 < i3 && (i3 = t4, n3 = r3);
     }
-    if (n3) {
+    if (n3 && blocksDoor(n3.x, n3.y, i3)) {
       if (U.playUiClick(), document.pointerLockElement && document.exitPointerLock(), n3.questId && !Ae2.current.some((e4) => e4.id === n3.questId)) {
         let e4 = L2.current?.pendingQuests.get(n3.questId);
         if (e4) {
@@ -12839,14 +16580,14 @@ function pa() {
     }
     if (t3.craftingStations) {
       let n4 = t3.craftingStations.find((t4) => Math.hypot(t4.x - e3.x, t4.y - e3.y) < 1.85);
-      if (n4) {
+      if (n4 && blocksDoor(n4.x, n4.y, Math.hypot(n4.x - e3.x, n4.y - e3.y))) {
         U.playUiClick(), document.pointerLockElement && document.exitPointerLock(), h2(n4.kind), r2(`CRAFTING`);
         return;
       }
     }
     if (t3.harvestNodes) {
       let n4 = t3.harvestNodes.find((t4) => !t4.collected && Math.hypot(t4.x - e3.x, t4.y - e3.y) < 1.75);
-      if (n4) {
+      if (n4 && blocksDoor(n4.x, n4.y, Math.hypot(n4.x - e3.x, n4.y - e3.y))) {
         if (n4.underwater && !e3.diving && !e3.inWater) {
           V2(`Entre e mergulhe no lago para coletar esta p\xE9rola!`, `info`);
           return;
@@ -12855,7 +16596,7 @@ function pa() {
         return;
       }
     }
-    for (let n4 of t3.chests) if (!n4.opened && Math.hypot(n4.x - e3.x, n4.y - e3.y) < 1.65) {
+    for (let n4 of t3.chests) if (!n4.opened && Math.hypot(n4.x - e3.x, n4.y - e3.y) < 1.65 && blocksDoor(n4.x, n4.y, Math.hypot(n4.x - e3.x, n4.y - e3.y))) {
       if (n4.locked) {
         let t5 = e3.inventory.find((e4) => e4.kind === `lockpick`);
         if (!t5) {
@@ -12876,7 +16617,7 @@ function pa() {
       V2(`Ba\xFA saqueado: +${n4.gold} ouro${t4 ? ` e ${t4}` : ``}.`, `loot`), s2({ ...e3 });
       return;
     }
-    for (let n4 of t3.shrines) if (!n4.used && Math.hypot(n4.x - e3.x, n4.y - e3.y) < 1.7) {
+    for (let n4 of t3.shrines) if (!n4.used && Math.hypot(n4.x - e3.x, n4.y - e3.y) < 1.7 && blocksDoor(n4.x, n4.y, Math.hypot(n4.x - e3.x, n4.y - e3.y))) {
       if (n4.used = true, n4.corrupted) {
         if (n4.corrupted = false, U.playChime(), e3.hp = Math.min(e3.maxHp, e3.hp + 35), e3.mp = Math.min(e3.maxMp, e3.mp + 35), V2(`Voc\xEA purificou ${n4.name}! B\xEAn\xE7\xE3o restaurada.`, `quest`), n4.questId) {
           let e4 = L2.current?.pendingQuests.get(n4.questId);
@@ -12886,46 +16627,80 @@ function pa() {
       s2({ ...e3 });
       return;
     }
-    let a3 = Math.cos(e3.angle), o3 = Math.sin(e3.angle), c3 = t3.depth === 0 ? L2.current : null, zkPX = e3.x, zkPY = e3.y;
-    for (let n4 of [0.95, 1.35]) {
-      let r3 = Math.floor(e3.x + a3 * n4), i4 = Math.floor(e3.y + o3 * n4), l3 = vi(t3, r3, i4);
-      if (l3) {
-        if (l3 === 4) {
-          let e4 = `${r3},${i4}`, n5 = t3.openDoors[e4] ?? 0;
-          if (n5 > 0.5 && Math.hypot(zkPX - r3 - 0.5, zkPY - i4 - 0.5) < 1.1) {
-            V2(`Algu\xE9m est\xE1 na porta; ela n\xE3o pode fechar agora.`, `info`);
-            return;
+    let c3 = t3.depth === 0 ? L2.current : null, zkPX = e3.x, zkPY = e3.y;
+    if (doorHit) {
+      let r3 = doorHit.tx, i4 = doorHit.ty, l3 = doorHit.tile;
+      if (l3 === 4) {
+        if (doorHit.iq && !doorHit.iq.openInPlace) {
+          let iq = doorHit.iq, lbl = doorHit.label || `constru\xE7\xE3o`;
+          let isInside = e3.x >= iq.x && e3.x <= iq.x + iq.w && e3.y >= iq.y && e3.y <= iq.y + iq.h;
+          let nx = e3.x, ny = e3.y, nAngle = e3.angle;
+          if (iq.doorY === iq.y) {
+            nx = iq.doorX + 0.5;
+            ny = isInside ? iq.doorY - 0.45 : iq.doorY + 1.45;
+            nAngle = isInside ? -Math.PI / 2 : Math.PI / 2;
+          } else if (iq.doorY === iq.y + iq.h - 1) {
+            nx = iq.doorX + 0.5;
+            ny = isInside ? iq.doorY + 1.45 : iq.doorY - 0.45;
+            nAngle = isInside ? Math.PI / 2 : -Math.PI / 2;
+          } else if (iq.doorX === iq.x) {
+            ny = iq.doorY + 0.5;
+            nx = isInside ? iq.doorX - 0.45 : iq.doorX + 1.45;
+            nAngle = isInside ? Math.PI : 0;
+          } else {
+            ny = iq.doorY + 0.5;
+            nx = isInside ? iq.doorX + 1.45 : iq.doorX - 0.45;
+            nAngle = isInside ? 0 : Math.PI;
           }
-          let rm = t3.rooms?.find((q) => q.doorX === r3 && q.doorY === i4);
-          let rlbl = rm ? ` de ${rm.label}` : ``;
-          t3.openDoors[e4] = n5 > 0.5 ? 0 : 1, U.playDoor(), V2(n5 > 0.5 ? `Porta${rlbl} fechada.` : `Porta${rlbl} aberta.`, `info`);
-          return;
-        }
-        if (l3 === 5) {
-          let n5 = e3.inventory.find((e4) => e4.kind === `lockpick`);
-          if (!n5) {
-            V2(`Porta trancada! Use uma Gazua ou golpeie com Ataque Pesado (tecla 2).`, `danger`);
-            return;
+          e3.x = nx, e3.y = ny, e3.angle = nAngle;
+          if (t3.elevation) e3.z = wi(t3, nx, ny);
+          e3.diving = false, e3.inWater = false;
+          qe2(t3, nx, ny);
+          U.playDoor();
+          if (isInside) {
+            zkLastRoomIdRef.current = null;
+            V2(`Voc\xEA saiu de ${lbl}.`, `info`);
+          } else {
+            let zkPx = Math.floor(nx), zkPy = Math.floor(ny), zkCurRm = t3.rooms?.find((q) => q.id > 0 && zkPx >= q.x && zkPx < q.x + q.w && zkPy >= q.y && zkPy < q.y + q.h);
+            zkLastRoomIdRef.current = zkCurRm ? `${zkCurRm.x}_${zkCurRm.y}` : null;
+            V2(`Voc\xEA entrou em: ${zkCurRm?.label || lbl}.`, `info`);
           }
-          let a4 = Math.min(92, 35 + e3.skills.lockpicking + Math.floor(e3.attributes.agility * 0.4));
-          Math.random() * 100 <= a4 ? (yi(t3, r3, i4, 4, c3), t3.openDoors[`${r3},${i4}`] = 1, e3.skills.lockpicking = Math.min(99, e3.skills.lockpicking + 2), U.playDoor(), V2(`Porta destrancada com a gazua!`, `loot`)) : (n5.qty > 1 ? --n5.qty : e3.inventory = e3.inventory.filter((e4) => e4.id !== n5.id), U.playHit(), V2(`A gazua quebrou na fechadura.`, `danger`)), s2({ ...e3 });
+          s2({ ...e3 });
           return;
         }
-        if (l3 === 6) {
-          yi(t3, r3, i4, 0, c3), U.playSecret(), Ze2(35), V2(`Passagem secreta revelada na alvenaria!`, `quest`);
+        let e4 = `${r3},${i4}`, n5 = t3.openDoors[e4] ?? 0;
+        if (n5 > 0.5 && Math.hypot(zkPX - r3 - 0.5, zkPY - i4 - 0.5) < 1.1) {
+          V2(`Algu\xE9m est\xE1 na porta; ela n\xE3o pode fechar agora.`, `info`);
           return;
         }
-        if (l3 === 7) {
-          Xe2(he2.current + 1, { tx: r3, ty: i4 });
+        let rlbl = doorHit.label ? ` de ${doorHit.label}` : ``;
+        t3.openDoors[e4] = n5 > 0.5 ? 0 : 1, U.playDoor(), V2(n5 > 0.5 ? `Porta${rlbl} fechada.` : `Porta${rlbl} aberta.`, `info`);
+        return;
+      }
+      if (l3 === 5) {
+        let n5 = e3.inventory.find((e4) => e4.kind === `lockpick`);
+        if (!n5) {
+          V2(`Porta trancada! Use uma Gazua ou golpeie com Ataque Pesado (tecla 2).`, `danger`);
           return;
         }
-        if (l3 === 8 && he2.current > 0) {
-          Xe2(he2.current - 1);
-          return;
-        }
+        let a4 = Math.min(92, 35 + e3.skills.lockpicking + Math.floor(e3.attributes.agility * 0.4));
+        Math.random() * 100 <= a4 ? (yi(t3, r3, i4, 4, c3), !doorHit.iq && (t3.openDoors[`${r3},${i4}`] = 1), e3.skills.lockpicking = Math.min(99, e3.skills.lockpicking + 2), U.playDoor(), V2(`Porta destrancada com a gazua!`, `loot`)) : (n5.qty > 1 ? --n5.qty : e3.inventory = e3.inventory.filter((e4) => e4.id !== n5.id), U.playHit(), V2(`A gazua quebrou na fechadura.`, `danger`)), s2({ ...e3 });
+        return;
+      }
+      if (l3 === 6) {
+        yi(t3, r3, i4, 0, c3), U.playSecret(), Ze2(35), V2(`Passagem secreta revelada na alvenaria!`, `quest`);
+        return;
+      }
+      if (l3 === 7) {
+        Xe2(he2.current + 1, { tx: r3, ty: i4 });
+        return;
+      }
+      if (l3 === 8 && he2.current > 0) {
+        Xe2(t3.isCastle && he2.current === 3 ? 0 : he2.current - 1);
+        return;
       }
     }
-  }, [Ze2, Xe2, V2]);
+  }, [Ze2, Xe2, V2, qe2, zkFindDoor]);
   if ((0, C.useEffect)(() => {
     let e3 = (e4) => {
       if (e4.target instanceof HTMLInputElement || e4.target instanceof HTMLTextAreaElement) return;
@@ -12936,7 +16711,7 @@ function pa() {
       else if (t4 === `KeyJ` && (He2.current === `PLAYING` || He2.current === `CHARACTER_SHEET`)) e4.preventDefault(), E2(`quests`), r2((e5) => e5 === `CHARACTER_SHEET` ? `PLAYING` : `CHARACTER_SHEET`);
       else if ((t4 === `KeyI` || t4 === `Tab`) && (He2.current === `PLAYING` || He2.current === `CHARACTER_SHEET`)) e4.preventDefault(), E2(`stats`), r2((e5) => e5 === `CHARACTER_SHEET` ? `PLAYING` : `CHARACTER_SHEET`);
       else if (t4 === `KeyK` && (He2.current === `PLAYING` || He2.current === `CRAFTING`)) e4.preventDefault(), h2(`alchemy`), r2((e5) => e5 === `CRAFTING` ? `PLAYING` : `CRAFTING`);
-      else if (He2.current === `PLAYING`) {
+      else if (He2.current === `PLAYING` || He2.current === `INVENTORY`) {
         if (t4 === `KeyP` || t4 === `F5`) {
           e4.preventDefault();
           let t5 = I2.current;
@@ -12964,7 +16739,7 @@ function pa() {
     }, t3 = (e4) => {
       Pe2.current[e4.code] = false;
     }, n3 = (e4) => {
-      He2.current === `PLAYING` && document.pointerLockElement === ie2.current && (I2.current.angle += e4.movementX * 26e-4, I2.current.pitch = Math.max(-110, Math.min(110, I2.current.pitch - e4.movementY * 0.42)));
+      (He2.current === `PLAYING` || He2.current === `INVENTORY`) && document.pointerLockElement === ie2.current && (I2.current.angle += e4.movementX * 26e-4, I2.current.pitch = Math.max(-110, Math.min(110, I2.current.pitch - e4.movementY * 0.42)));
     }, i3 = () => {
       Pe2.current = {}, Fe2.current = { forward: 0, strafe: 0 }, Ie2.current = false, Ue2.current.active = false, Ue2.current.pointerId = null;
     }, a3 = () => {
@@ -12981,7 +16756,7 @@ function pa() {
       let c3 = Math.min(0.05, (o3 - n3) / 1e3);
       n3 = o3;
       let l3 = o3 / 1e3;
-      if (He2.current === `PLAYING`) {
+      if (He2.current === `PLAYING` || He2.current === `INVENTORY`) {
         let t4 = I2.current, n4 = me2.current[he2.current];
         if (n4 && t4.hp > 0) {
           let a4 = Pe2.current, o4 = [...t4.equippedWeapon.enchantments ?? [], ...t4.equippedArmor.enchantments ?? []], u3 = o4.filter((e3) => e3.stat === `regenMp`).reduce((e3, t5) => e3 + t5.bonus, 0), f3 = o4.filter((e3) => e3.stat === `regenHp`).reduce((e3, t5) => e3 + t5.bonus, 0);
@@ -13046,7 +16821,7 @@ function pa() {
             t4.jumpZ > 0.02 ? e3 = `JUMP` : t4.blocking ? e3 = `DEFEND` : t4.sneaking ? e3 = `SNEAK` : O2 > 0.1 ? Math.abs(v3) >= Math.abs(y3) * (t4.anim === `WALK` ? 0.45 : 0.65) ? (e3 = v3 >= 0 ? `WALK_FORWARD` : `WALK_BACK`, t4.lastFacingView = v3 >= 0 ? `back` : `front`, t4.lastFlipX = false) : (e3 = `WALK`, t4.lastFacingView = `side`, Math.abs(y3) > 0.25 && (t4.lastFlipX = y3 < 0)) : h3 ? (e3 = `TURN_LEFT`, t4.lastFacingView = `side`, t4.lastFlipX = true) : g3 && (e3 = `TURN_RIGHT`, t4.lastFacingView = `side`, t4.lastFlipX = false), t4.anim !== e3 && (t4.anim = e3, t4.animTimer = 0);
           }
           qe2(P2, t4.x, t4.y);
-          if (P2.depth === 0) {
+          if (P2.depth === 0 || P2.isCastle) {
             let zkPx = Math.floor(t4.x), zkPy = Math.floor(t4.y), zkCurRm = P2.rooms?.find((q) => q.id > 0 && zkPx >= q.x && zkPx < q.x + q.w && zkPy >= q.y && zkPy < q.y + q.h), zkRmKey = zkCurRm ? `${zkCurRm.x}_${zkCurRm.y}` : null;
             if (zkRmKey !== zkLastRoomIdRef.current) {
               zkLastRoomIdRef.current = zkRmKey;
@@ -13151,18 +16926,36 @@ function pa() {
               }
             } else if (a5 < 2.2) e3.isMoving = false, e3.facingAngle = Math.atan2(i4, r3), e3.anim = `IDLE`;
             else {
-              if (e3.wanderTimer -= c3, e3.wanderTimer <= 0 && e3.wanderTimer > -20 && (e3.isMoving = !e3.isMoving, e3.wanderTimer = e3.isMoving ? 1.8 + Math.random() * 2.5 : 2 + Math.random() * 3, e3.isMoving)) {
+              if (e3.wanderTimer -= c3, e3.wanderTimer <= 0 && e3.wanderTimer > -20 && (e3.isMoving = !e3.isMoving, e3.wanderTimer = e3.isMoving ? 2.2 + Math.random() * 2.8 : 1.8 + Math.random() * 2.5, e3.isMoving)) {
                 let isNight = ve2.current >= 19 || ve2.current < 6;
-                let targetX = isNight ? e3.homeX : (32 + (Math.sin(e3.id.charCodeAt(0)) * 6));
-                let targetY = isNight ? e3.homeY : (32 + (Math.cos(e3.id.charCodeAt(0)) * 6));
-                let t5 = Math.atan2(targetY - e3.y, targetX - e3.x);
-                e3.wanderAngle = t5 + (Math.random() - 0.5) * 0.8;
+                let seedH = 0;
+                for (let si = 0; si < e3.name.length; si++) seedH = (seedH * 31 + e3.name.charCodeAt(si)) | 0;
+                let angH = (seedH & 255) / 255 * Math.PI * 2;
+                let radH = 1.6 + ((seedH >>> 8) & 15) / 15 * 2.8;
+                let ox = n4.originX ?? 0, oy = n4.originY ?? 0;
+                let plazaX = n4.width === 64 ? 32.5 : ox + 16.0, plazaY = n4.width === 64 ? 32.5 : oy + 16.0;
+                let destX = isNight ? e3.homeX : plazaX + Math.cos(angH) * radH;
+                let destY = isNight ? e3.homeY : plazaY + Math.sin(angH) * radH;
+                if (e3.doorX === void 0 && e3.homeBounds) {
+                  destX = e3.homeBounds.minX + Math.random() * Math.max(0.2, e3.homeBounds.maxX - e3.homeBounds.minX);
+                  destY = e3.homeBounds.minY + Math.random() * Math.max(0.2, e3.homeBounds.maxY - e3.homeBounds.minY);
+                } else if (e3.doorX !== void 0 && Math.hypot(destX - e3.x, destY - e3.y) > 4.2 && e3.homeBounds) {
+                  let insideHome = e3.x >= e3.homeBounds.minX && e3.x <= e3.homeBounds.maxX && e3.y >= e3.homeBounds.minY && e3.y <= e3.homeBounds.maxY;
+                  if ((!isNight && insideHome) || (isNight && !insideHome && Math.hypot(e3.doorX + 0.5 - e3.x, e3.doorY + 0.5 - e3.y) > 1.2)) {
+                    destX = e3.doorX + 0.5;
+                    destY = e3.doorY + 0.5;
+                  }
+                }
+                let t5 = Math.atan2(destY - e3.y, destX - e3.x);
+                e3.wanderAngle = t5 + (Math.random() - 0.5) * 0.45;
                 e3.facingAngle = e3.wanderAngle;
               }
               if (e3.isMoving) {
-                let t5 = 0.65, r4 = Math.cos(e3.wanderAngle) * t5 * c3, i5 = Math.sin(e3.wanderAngle) * t5 * c3, a6 = e3.x + r4, o5 = e3.y + i5;
-                let onDoor = e3.homeBounds && (vi(n4, Math.floor(a6 + Math.sign(r4) * 0.25), Math.floor(e3.y)) === 4 || vi(n4, Math.floor(e3.x), Math.floor(o5 + Math.sign(i5) * 0.25)) === 4);
-                !onDoor && !la(n4, Math.floor(a6 + Math.sign(r4) * 0.25), Math.floor(e3.y)) && !la(n4, Math.floor(e3.x), Math.floor(o5 + Math.sign(i5) * 0.25)) ? (e3.x = a6, e3.y = o5, e3.anim = `WALK`) : (e3.isMoving = false, e3.anim = `IDLE`, e3.wanderTimer = 1.5);
+                let t5 = 0.72, r4 = Math.cos(e3.wanderAngle) * t5 * c3, i5 = Math.sin(e3.wanderAngle) * t5 * c3, a6 = e3.x + r4, o5 = e3.y + i5;
+                let nxT = Math.floor(a6 + Math.sign(r4) * 0.25), nyT = Math.floor(o5 + Math.sign(i5) * 0.25);
+                let npcBlkX = vi(n4, nxT, Math.floor(e3.y)) === 4 ? false : la(n4, nxT, Math.floor(e3.y));
+                let npcBlkY = vi(n4, Math.floor(e3.x), nyT) === 4 ? false : la(n4, Math.floor(e3.x), nyT);
+                !npcBlkX && !npcBlkY ? (e3.x = a6, e3.y = o5, e3.anim = `WALK`) : (e3.isMoving = false, e3.anim = `IDLE`, e3.wanderTimer = 0.7);
               } else e3.anim = `IDLE`;
             }
           }
@@ -13187,32 +16980,45 @@ function pa() {
             }
           }
           t4.hp <= 0 && (t4.hp = 0, t4.anim = `DIE`, s2({ ...t4 }), r2(`GAME_OVER`));
-          let F2 = ``, re3 = n4.npcs.find((e3) => !e3.dead && !e3.hostile && Math.hypot(e3.x - t4.x, e3.y - t4.y) < 2);
+          let F2 = ``, doorP = zkFindDoor(P2, t4);
+          let blocksDoorP = (ox, oy, dist) => {
+            if (!doorP) return true;
+            let dx = ox - t4.x, dy = oy - t4.y, d = Math.max(0.01, dist);
+            let dot = (dx * x3 + dy * S3) / d;
+            return dot > 0.72 && dist < doorP.dist;
+          };
+          let re3 = n4.npcs.find((e3) => !e3.dead && !e3.hostile && Math.hypot(e3.x - t4.x, e3.y - t4.y) < 2 && blocksDoorP(e3.x, e3.y, Math.hypot(e3.x - t4.x, e3.y - t4.y)));
           if (re3) F2 = `[E] Conversar com ${re3.name}`;
           else {
-            let e3 = n4.craftingStations?.find((e4) => Math.hypot(e4.x - t4.x, e4.y - t4.y) < 1.85);
+            let e3 = n4.craftingStations?.find((e4) => Math.hypot(e4.x - t4.x, e4.y - t4.y) < 1.85 && blocksDoorP(e4.x, e4.y, Math.hypot(e4.x - t4.x, e4.y - t4.y)));
             if (e3) F2 = `[E] Usar ${e3.name}`;
             else {
-              let e4 = n4.harvestNodes?.find((e5) => !e5.collected && Math.hypot(e5.x - t4.x, e5.y - t4.y) < 1.75);
+              let e4 = n4.harvestNodes?.find((e5) => !e5.collected && Math.hypot(e5.x - t4.x, e5.y - t4.y) < 1.75 && blocksDoorP(e5.x, e5.y, Math.hypot(e5.x - t4.x, e5.y - t4.y)));
               if (e4) F2 = `[E] Coletar ${e4.name}`;
               else {
-                let e5 = n4.chests.find((e6) => !e6.opened && Math.hypot(e6.x - t4.x, e6.y - t4.y) < 1.65);
+                let e5 = n4.chests.find((e6) => !e6.opened && Math.hypot(e6.x - t4.x, e6.y - t4.y) < 1.65 && blocksDoorP(e6.x, e6.y, Math.hypot(e6.x - t4.x, e6.y - t4.y)));
                 if (e5) F2 = e5.locked ? `[E] Destrancar Ba\xFA (Gazua)` : `[E] Abrir Ba\xFA`;
                 else {
-                  let e6 = n4.shrines.find((e7) => !e7.used && Math.hypot(e7.x - t4.x, e7.y - t4.y) < 1.7);
+                  let e6 = n4.shrines.find((e7) => !e7.used && Math.hypot(e7.x - t4.x, e7.y - t4.y) < 1.7 && blocksDoorP(e7.x, e7.y, Math.hypot(e7.x - t4.x, e7.y - t4.y)));
                   if (e6) F2 = `[E] Tocar ${e6.name}`;
-                  else {
-                    let e7 = Math.floor(t4.x + x3 * 1.15), n5 = Math.floor(t4.y + S3 * 1.15), r3 = vi(P2, e7, n5);
+                  else if (doorP) {
+                    let e7 = doorP.tx, n5 = doorP.ty, r3 = doorP.tile;
                     if (r3 === 4) {
-                      let rm = P2.rooms?.find((q) => q.doorX === e7 && q.doorY === n5);
-                      F2 = rm ? `[E] Abrir / Fechar Porta \xB7 ${rm.label}` : `[E] Abrir / Fechar Porta`;
+                      if (doorP.iq && !doorP.iq.openInPlace) {
+                        let iq = doorP.iq, inside = t4.x >= iq.x && t4.x <= iq.x + iq.w && t4.y >= iq.y && t4.y <= iq.y + iq.h;
+                        let lbl = doorP.label || `constru\xE7\xE3o`;
+                        F2 = inside ? `[E] Sair de ${lbl}` : `[E] Entrar em ${lbl}`;
+                      } else {
+                        let op = (P2.openDoors[`${e7},${n5}`] ?? 0) > 0.5;
+                        F2 = doorP.label ? `[E] ${op ? `Fechar` : `Abrir`} Porta \xB7 ${doorP.label}` : `[E] ${op ? `Fechar` : `Abrir`} Porta`;
+                      }
                     }
                     else if (r3 === 5) F2 = `[E] Destrancar Porta (ou [2] Arrombar)`;
                     else if (r3 === 6) F2 = `[E] Examinar Parede Rachada`;
                     else if (r3 === 7) {
                       let t5 = P2.portals?.find((t6) => Math.hypot(t6.x - e7, t6.y - n5) < 2.2);
-                      F2 = he2.current === 0 ? `[E] Entrar em ${t5?.name ?? `Masmorra`} (N\xEDvel 1)` : `[E] Descer para o N\xEDvel ${he2.current + 1}`;
-                    } else r3 === 8 && he2.current > 0 && (F2 = he2.current === 1 ? `[E] Sair para ${Le[le2.current?.kingdomId ?? `daggerford`].name}` : `[E] Subir para o N\xEDvel ${he2.current - 1}`);
+                      F2 = he2.current === 0 ? (t5?.promptText || `[E] Entrar em ${t5?.name ?? `Masmorra`} (N\xEDvel 1)`) : (P2.stairsDown?.promptText || `[E] Descer para o N\xEDvel ${he2.current + 1}`);
+                    } else r3 === 8 && he2.current > 0 && (F2 = P2.stairsUpPrompt || (he2.current === 1 ? `[E] Sair para ${Le[le2.current?.kingdomId ?? `daggerford`].name}` : `[E] Subir para o N\xEDvel ${he2.current - 1}`));
                   }
                 }
               }
@@ -13235,7 +17041,7 @@ function pa() {
               for (let l4 = s3; l4 <= c4; l4++) for (let s4 = a5; s4 <= o5; s4++) {
                 if (!Si(P2, s4, l4)) continue;
                 let a6 = vi(P2, s4, l4), o6 = xi(P2, s4, l4);
-                e3.fillStyle = a6 === 0 ? o6 === `water` ? `#1f4e69` : o6 === `forest` ? `#203821` : o6 === `hills` ? `#3b3d2b` : o6 === `mountain` ? `#4e4b47` : o6 === `plains` ? `#2d3b22` : o6 === `desert` ? `#8a6b3e` : o6 === `swamp` ? `#23382c` : o6 === `tundra` ? `#727e8a` : o6 === `volcanic` ? `#362422` : o6 === `ruins` ? `#4d4842` : o6 === `temple` ? `#d8d2c5` : `#241e18` : a6 === 4 ? `#825c32` : a6 === 5 ? `#c4913f` : a6 === 7 ? `#e8b968` : a6 === 8 ? `#5ca3d6` : a6 === 10 || a6 === 11 ? `#6e4c30` : `#473c31`;
+                e3.fillStyle = a6 === 0 ? o6 === `water` ? `#1f4e69` : o6 === `forest` ? `#203821` : o6 === `hills` ? `#3b3d2b` : o6 === `mountain` ? `#4e4b47` : o6 === `plains` ? `#2d3b22` : o6 === `desert` ? `#8a6b3e` : o6 === `swamp` ? `#23382c` : o6 === `tundra` ? `#727e8a` : o6 === `volcanic` ? `#362422` : o6 === `ruins` ? `#4d4842` : o6 === `temple` ? `#d8d2c5` : `#241e18` : a6 === 4 ? `#825c32` : a6 === 5 ? `#c4913f` : a6 === 7 ? `#e8b968` : a6 === 8 ? `#5ca3d6` : a6 === 10 || a6 === 11 ? `#6e4c30` : a6 === 13 ? `#7d6142` : a6 === 14 ? `#8a8275` : a6 === 20 ? `#6ea8d6` : a6 === 21 ? `#9e2a2b` : a6 === 22 ? `#236b3e` : a6 === 23 ? `#2c4f9e` : a6 === 24 ? `#c2992e` : a6 === 25 ? `#784e2c` : a6 === 26 ? `#527858` : a6 === 27 ? `#a6502c` : a6 === 28 ? `#b5943c` : a6 === 29 ? `#39477a` : a6 === 30 ? `#9e9689` : a6 === 31 ? `#7a7368` : `#473c31`;
                 let c5 = n5 / 2 + (s4 - zkX) * i4, u4 = r3 / 2 + (l4 - zkY) * i4;
                 e3.fillRect(c5, u4, i4 - 0.3, i4 - 0.3);
               }
@@ -13250,7 +17056,7 @@ function pa() {
       t3 = requestAnimationFrame(a3);
     };
     return t3 = requestAnimationFrame(a3), () => cancelAnimationFrame(t3);
-  }, [e2, Ze2, V2, qe2, Ge2]), n2 === `TITLE_MENU`) return (0, B.jsx)(ei, { atlas: e2, onStart: Je2 });
+  }, [e2, Ze2, V2, qe2, Ge2, zkFindDoor]), n2 === `TITLE_MENU`) return (0, B.jsx)(ei, { atlas: e2, onStart: Je2 });
   let ft2 = me2.current[he2.current] || c2, pt2 = Math.max(0, Math.min(100, o2.hp / o2.maxHp * 100)), mt2 = Math.max(0, Math.min(100, o2.mp / o2.maxMp * 100)), ht2 = Math.max(0, Math.min(100, o2.stamina / o2.maxStamina * 100)), gt2 = Math.max(0, Math.min(100, o2.breath / o2.maxBreath * 100)), _t2 = Math.max(0, Math.min(100, o2.xp / Math.max(1, o2.xpNext) * 100)), vt2 = g2.filter((e3) => e3.status === `active`).length, yt2 = v2[0], bt2 = Ye(o2.classId);
   return (0, B.jsxs)(`div`, { className: `h-screen w-full bg-[#090705] text-[#e6dccb] flex flex-col overflow-hidden select-none`, children: [(0, B.jsxs)(`main`, { className: `relative flex-1 min-h-0 w-full bg-black overflow-hidden touch-none select-none`, children: [(0, B.jsx)(`canvas`, { ref: ie2, width: 960, height: 540, onPointerDown: (e3) => {
     if (e3.pointerType === `mouse`) e3.button === 0 ? Ue2.current = { active: true, pointerId: e3.pointerId, lastX: e3.clientX, lastY: e3.clientY, moved: false } : e3.button === 2 && (Pe2.current.Digit3 = true);
@@ -13285,9 +17091,9 @@ function pa() {
     ee2 || ie2.current?.requestPointerLock?.();
   }, onContextMenu: (e3) => e3.preventDefault(), className: `w-full h-full object-contain md:object-cover pixelated cursor-crosshair touch-none` }), (0, B.jsx)(`div`, { className: `pointer-events-none absolute inset-0 flex items-center justify-center`, children: (0, B.jsx)(`div`, { className: `w-2.5 h-2.5 border border-[#e8b968]/60 rounded-full` }) }), (0, B.jsxs)(`div`, { className: `pointer-events-auto absolute top-2.5 left-2.5 z-30 flex flex-col items-start`, onPointerDown: (e3) => e3.stopPropagation(), children: [(0, B.jsxs)(`div`, { className: `flex items-center gap-1.5 sm:gap-2`, children: [(0, B.jsxs)(`button`, { type: `button`, onClick: () => {
     U.playUiClick(), E2(`stats`), r2(`CHARACTER_SHEET`);
-  }, className: `relative w-12 h-14 sm:w-15 sm:h-[68px] rounded-md bg-[#120e0b]/92 border-2 border-[#755b3c] shadow-[0_4px_14px_rgba(0,0,0,0.75)] flex items-center justify-center shrink-0 cursor-pointer hover:border-[#c5954b] transition-colors`, title: `Abrir Ficha do Personagem`, children: [(0, B.jsx)(Ir, { classId: o2.classId, appearance: o2.appearance, helmetStyle: null, size: 48 }), (0, B.jsx)(`span`, { className: `absolute -bottom-1.5 -right-1.5 min-w-[22px] h-[18px] px-1 rounded-full bg-[#17120d] border border-[#c5954b] text-[10px] font-mono-tabular font-bold text-[#f2e7d5] flex items-center justify-center shadow`, children: o2.level })] }), (0, B.jsxs)(`div`, { className: `bg-[#130f0c]/88 border border-[#4d3d2c] rounded-sm px-2 sm:px-2.5 py-1.5 w-[138px] sm:w-[186px] shadow-[0_4px_14px_rgba(0,0,0,0.7)] backdrop-blur-[2px]`, children: [(0, B.jsxs)(`div`, { className: `flex items-baseline justify-between gap-1.5 mb-1`, children: [(0, B.jsx)(`span`, { className: `font-display text-[11px] sm:text-xs font-semibold text-[#f2e7d5] truncate`, children: o2.name }), (0, B.jsx)(`span`, { className: `hidden sm:inline text-[10px] text-[#b59767] truncate shrink-0`, children: o2.className })] }), (0, B.jsxs)(`div`, { className: `space-y-1`, children: [(0, B.jsxs)(`div`, { className: `relative h-3 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: [(0, B.jsx)(`div`, { className: `h-full bg-[#b9382c] transition-all duration-150`, style: { width: `${pt2}%` } }), (0, B.jsxs)(`span`, { className: `absolute inset-0 flex items-center justify-center text-[9px] font-mono-tabular font-semibold text-[#fbf5ea] drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]`, children: [Math.max(0, Math.round(o2.hp)), `/`, o2.maxHp] })] }), (0, B.jsxs)(`div`, { className: `relative h-2.5 sm:h-3 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: [(0, B.jsx)(`div`, { className: `h-full bg-[#3a6ea5] transition-all duration-150`, style: { width: `${mt2}%` } }), (0, B.jsxs)(`span`, { className: `absolute inset-0 flex items-center justify-center text-[9px] font-mono-tabular font-semibold text-[#eaf4ff] drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]`, children: [Math.round(o2.mp), `/`, o2.maxMp] })] }), (0, B.jsx)(`div`, { className: `relative h-2 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: (0, B.jsx)(`div`, { className: `h-full bg-[#3b8256] transition-all duration-150`, style: { width: `${ht2}%` } }) }), o2.inWater && (0, B.jsx)(`div`, { className: `relative h-2 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: (0, B.jsx)(`div`, { className: `h-full bg-[#3a8db5] transition-all duration-150`, style: { width: `${gt2}%` } }) })] })] })] }), (0, B.jsxs)(`div`, { className: `mt-1 pl-1 flex items-center gap-2 text-[11px] font-mono-tabular font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)]`, children: [(0, B.jsxs)(`span`, { className: `text-[#f0cf6e]`, children: [`Ouro: `, o2.gold] }), (0, B.jsx)(`span`, { className: `text-[#b59767]`, "aria-hidden": `true`, children: `\xB7` }), (0, B.jsxs)(`span`, { className: `text-[#d9c7ac]`, children: [`Tocha: `, Math.round(o2.torchFuel), `%`] })] })] }), (0, B.jsxs)(`div`, { className: `pointer-events-none hidden md:flex absolute top-2.5 left-1/2 -translate-x-1/2 z-20 bg-[#120e0b]/78 border border-[#3c3024]/85 rounded-sm px-3 py-1 items-center gap-2.5 text-[11px] text-[#d9c7ac] font-mono-tabular shadow-md backdrop-blur-[2px] whitespace-nowrap`, children: [(0, B.jsxs)(`span`, { className: `flex items-center gap-1 text-[#f2e7d5]`, children: [(0, B.jsx)(M, { className: `w-3.5 h-3.5 text-[#d4a359]` }), ca(o2.angle)] }), (0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { className: `text-[#f2e7d5] truncate max-w-[230px]`, children: ft2.depth === 0 ? `${Le[o2.kingdomId ?? `daggerford`].name} \xB7 ${da[Ti(ft2, o2.x, o2.y)]}` : ft2.name }), ft2.depth === 0 && (0, B.jsxs)(B.Fragment, { children: [(0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { children: fa(u2) }), (0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { children: ua[f2] })] })] }), (0, B.jsxs)(`div`, { className: `pointer-events-auto absolute top-2.5 right-2.5 z-30 flex flex-col items-end gap-1.5`, onPointerDown: (e3) => e3.stopPropagation(), children: [(0, B.jsxs)(`div`, { className: `bg-[#130f0c]/90 border-2 border-[#5c4832] rounded-sm p-1 shadow-[0_6px_18px_rgba(0,0,0,0.75)]`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between gap-2 px-1 pb-0.5 text-[10px] font-mono-tabular`, children: [(0, B.jsxs)(`span`, { className: `text-[#b59767] flex items-center gap-1`, children: [(0, B.jsx)(M, { className: `w-3 h-3 text-[#d4a359]` }), (0, B.jsx)(`span`, { onClick: () => {
+  }, className: `relative w-12 h-14 sm:w-15 sm:h-[68px] rounded-md bg-[#120e0b]/92 border-2 border-[#755b3c] shadow-[0_4px_14px_rgba(0,0,0,0.75)] flex items-center justify-center shrink-0 cursor-pointer hover:border-[#c5954b] transition-colors`, title: `Abrir Ficha do Personagem`, children: [(0, B.jsx)(Ir, { classId: o2.classId, appearance: o2.appearance, helmetStyle: null, size: 48 }), (0, B.jsx)(`span`, { className: `absolute -bottom-1.5 -right-1.5 min-w-[22px] h-[18px] px-1 rounded-full bg-[#17120d] border border-[#c5954b] text-[10px] font-mono-tabular font-bold text-[#f2e7d5] flex items-center justify-center shadow`, children: o2.level })] }), (0, B.jsxs)(`div`, { className: `bg-[#130f0c]/88 border border-[#4d3d2c] rounded-sm px-2 sm:px-2.5 py-1.5 w-[138px] sm:w-[186px] shadow-[0_4px_14px_rgba(0,0,0,0.7)] backdrop-blur-[2px]`, children: [(0, B.jsxs)(`div`, { className: `flex items-baseline justify-between gap-1.5 mb-1`, children: [(0, B.jsx)(`span`, { className: `font-display text-[11px] sm:text-xs font-semibold text-[#f2e7d5] truncate`, children: o2.name }), (0, B.jsx)(`span`, { className: `hidden sm:inline text-[10px] text-[#b59767] truncate shrink-0`, children: o2.className })] }), (0, B.jsxs)(`div`, { className: `space-y-1`, children: [(0, B.jsxs)(`div`, { className: `relative h-3 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: [(0, B.jsx)(`div`, { className: `h-full bg-[#b9382c] transition-all duration-150`, style: { width: `${pt2}%` } }), (0, B.jsxs)(`span`, { className: `absolute inset-0 flex items-center justify-center text-[9px] font-mono-tabular font-semibold text-[#fbf5ea] drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]`, children: [Math.max(0, Math.round(o2.hp)), `/`, o2.maxHp] })] }), (0, B.jsxs)(`div`, { className: `relative h-2.5 sm:h-3 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: [(0, B.jsx)(`div`, { className: `h-full bg-[#3a6ea5] transition-all duration-150`, style: { width: `${mt2}%` } }), (0, B.jsxs)(`span`, { className: `absolute inset-0 flex items-center justify-center text-[9px] font-mono-tabular font-semibold text-[#eaf4ff] drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]`, children: [Math.round(o2.mp), `/`, o2.maxMp] })] }), (0, B.jsx)(`div`, { className: `relative h-2 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: (0, B.jsx)(`div`, { className: `h-full bg-[#3b8256] transition-all duration-150`, style: { width: `${ht2}%` } }) }), o2.inWater && (0, B.jsx)(`div`, { className: `relative h-2 bg-[#0c0907] rounded-xs overflow-hidden border border-[#2c2219]`, children: (0, B.jsx)(`div`, { className: `h-full bg-[#3a8db5] transition-all duration-150`, style: { width: `${gt2}%` } }) })] })] })] }), (0, B.jsxs)(`div`, { className: `mt-1 pl-1 flex items-center gap-2 text-[11px] font-mono-tabular font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)]`, children: [(0, B.jsxs)(`span`, { className: `text-[#f0cf6e]`, children: [`Ouro: `, o2.gold] }), (0, B.jsx)(`span`, { className: `text-[#b59767]`, "aria-hidden": `true`, children: `\xB7` }), (0, B.jsxs)(`span`, { className: `text-[#d9c7ac]`, children: [`Tocha: `, Math.round(o2.torchFuel), `%`] })] })] }), (0, B.jsxs)(`div`, { className: `pointer-events-none hidden md:flex absolute top-2.5 left-1/2 -translate-x-1/2 z-20 bg-[#120e0b]/78 border border-[#3c3024]/85 rounded-sm px-3 py-1 items-center gap-2.5 text-[11px] text-[#d9c7ac] font-mono-tabular shadow-md backdrop-blur-[2px] whitespace-nowrap`, children: [(0, B.jsxs)(`span`, { className: `flex items-center gap-1 text-[#f2e7d5]`, children: [(0, B.jsx)(M, { className: `w-3.5 h-3.5 text-[#d4a359]` }), ca(o2.angle)] }), (0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { className: `text-[#f2e7d5] truncate max-w-[230px]`, children: ft2.depth === 0 ? (o2.kingdomId === `daggerford` && o2.x >= 6 && o2.x <= 58 && o2.y >= 1 && o2.y <= 15 ? `Castelo de Hogwarts \xB7 N\xEDvel 2 (T\xE9rreo)` : `${Le[o2.kingdomId ?? `daggerford`].name} \xB7 ${da[Ti(ft2, o2.x, o2.y)]}`) : ft2.name }), ft2.depth === 0 && (0, B.jsxs)(B.Fragment, { children: [(0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { children: fa(u2) }), (0, B.jsx)(`span`, { "aria-hidden": `true`, children: `\xB7` }), (0, B.jsx)(`span`, { children: ua[f2] })] })] }), (0, B.jsxs)(`div`, { className: `pointer-events-auto absolute top-2.5 right-2.5 z-30 flex flex-col items-end gap-1.5`, onPointerDown: (e3) => e3.stopPropagation(), children: [(0, B.jsxs)(`div`, { className: `bg-[#130f0c]/90 border-2 border-[#5c4832] rounded-sm p-1 shadow-[0_6px_18px_rgba(0,0,0,0.75)]`, children: [(0, B.jsxs)(`div`, { className: `flex items-center justify-between gap-2 px-1 pb-0.5 text-[10px] font-mono-tabular`, children: [(0, B.jsxs)(`span`, { className: `text-[#b59767] flex items-center gap-1`, children: [(0, B.jsx)(M, { className: `w-3 h-3 text-[#d4a359]` }), (0, B.jsx)(`span`, { onClick: () => {
     globalThis.zkMiniPan = { x: 0, y: 0 };
-  }, title: `Voltar para o jogador`, className: `cursor-pointer`, children: ca(o2.angle) }), (0, B.jsx)(`span`, { className: `hidden sm:inline text-[#8f806b]`, children: ft2.depth === 0 ? `\xB7 ${fa(u2)}` : `\xB7 Piso ${ft2.depth}` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
+  }, title: `Voltar para o jogador`, className: `cursor-pointer`, children: ca(o2.angle) }), (0, B.jsx)(`span`, { className: `hidden sm:inline text-[#8f806b]`, children: ft2.depth === 0 ? `\xB7 ${fa(u2)}` : `\xB7 ${ft2.isCastle ? `N\xEDvel ${ft2.castleLevel || ft2.depth}` : `Piso ${ft2.depth}`}` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
     U.playUiClick(), r2(`AUTOMAP`);
   }, className: `text-[#d4a359] hover:text-[#f0cf6e] flex items-center gap-0.5 cursor-pointer`, title: `Abrir Mapa do Mundo [M]`, children: [(0, B.jsx)(fe, { className: `w-2.5 h-2.5` }), (0, B.jsx)(`span`, { className: `hidden sm:inline`, children: `[M]` })] })] }), (0, B.jsx)(`canvas`, { ref: ae2, width: 184, height: 106, onPointerDown: (e3) => {
     globalThis.zkMiniDrag = { sx: e3.clientX, sy: e3.clientY, m: false, on: true };
@@ -13347,8 +17153,8 @@ function pa() {
   }, className: `rpg-btn px-2 py-1.5 rounded-sm text-xs flex items-center gap-1 cursor-pointer`, title: `Mapa do Mundo [M]`, children: [(0, B.jsx)(de, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { className: `hidden xl:inline`, children: `Mapa` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
     U.playUiClick(), E2(`quests`), r2(`CHARACTER_SHEET`);
   }, className: `rpg-btn relative px-2 py-1.5 rounded-sm text-xs flex items-center gap-1 cursor-pointer`, title: `Di\xE1rio de Miss\xF5es [J]`, children: [(0, B.jsx)(_e, { className: `w-3.5 h-3.5 text-[#e8b968]` }), (0, B.jsx)(`span`, { className: `hidden xl:inline`, children: `Miss\xF5es` }), vt2 > 0 && (0, B.jsx)(`span`, { className: `text-[10px] font-mono-tabular font-bold text-[#f0cf6e]`, children: vt2 })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
-    U.playUiClick(), r2(`INVENTORY`);
-  }, className: `rpg-btn relative px-2 py-1.5 rounded-sm text-xs flex items-center gap-1 cursor-pointer`, title: `Mochila e Equipamentos [B]`, children: [(0, B.jsx)(O, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { className: `hidden xl:inline`, children: `Mochila` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
+    U.playUiClick(), r2((e3) => e3 === `INVENTORY` ? `PLAYING` : `INVENTORY`);
+  }, className: `rpg-btn relative px-2 py-1.5 rounded-sm text-xs flex items-center gap-1 cursor-pointer ${n2 === `INVENTORY` ? `border-[#d4a359] text-[#f2e7d5]` : ``}`, title: `Mochila e Equipamentos [B]`, children: [(0, B.jsx)(O, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { className: `hidden xl:inline`, children: `Mochila` })] }), (0, B.jsxs)(`button`, { type: `button`, onClick: () => {
     U.playUiClick(), E2(`stats`), r2(`CHARACTER_SHEET`);
   }, className: `rpg-btn px-2 py-1.5 rounded-sm text-xs flex items-center gap-1 cursor-pointer`, title: `Ficha & Atributos [I]`, children: [(0, B.jsx)(Ee, { className: `w-3.5 h-3.5 text-[#d4a359]` }), (0, B.jsx)(`span`, { className: `hidden xl:inline`, children: `Ficha` })] })] })] }), (0, B.jsxs)(`div`, { className: `relative h-2.5 w-full bg-[#080604] border-t border-[#261d15] overflow-hidden`, title: `Experi\xEAncia: ${o2.xp} / ${o2.xpNext}`, children: [(0, B.jsx)(`div`, { className: `h-full bg-gradient-to-r from-[#2e6b44] via-[#479c63] to-[#63bd7b] transition-all duration-200`, style: { width: `${_t2}%` } }), (0, B.jsx)(`div`, { className: `pointer-events-none absolute inset-0`, style: { backgroundImage: `repeating-linear-gradient(to right, transparent 0, transparent calc(10% - 1px), rgba(8,6,4,0.8) calc(10% - 1px), rgba(8,6,4,0.8) 10%)` } }), (0, B.jsxs)(`span`, { className: `pointer-events-none absolute inset-0 flex items-center justify-center text-[8px] font-mono-tabular text-[#e6dccb]/85 tracking-wider drop-shadow-[0_1px_1px_rgba(0,0,0,1)]`, children: [`XP `, o2.xp, `/`, o2.xpNext] })] })] }), n2 === `DIALOGUE` && b2 && (0, B.jsx)(Kr, { atlas: e2, npc: b2, player: o2, quests: g2, onClose: () => {
     x2(null), r2(`PLAYING`);
